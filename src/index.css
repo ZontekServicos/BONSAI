@@ -163,13 +163,6 @@
   cursor: pointer;
   font-weight: 600;
 }
-.member-qr {
-  margin-left: auto;
-  flex-shrink: 0;
-  background: var(--color-accent);
-  border-radius: 8px;
-  overflow: hidden;
-}
 
 .metric > strong {
   display: block;
@@ -188,12 +181,6 @@
   }
   .student-picker {
     grid-template-columns: 1fr;
-  }
-  .member-main {
-    flex-wrap: wrap;
-  }
-  .member-qr {
-    margin: 20px auto 0;
   }
   .member-foot {
     gap: 15px;
@@ -735,7 +722,6 @@ tbody tr:hover {
     0 20px 50px color-mix(in srgb, var(--color-secondary) 50%, transparent);
 }
 .member-top,
-.member-main,
 .member-foot {
   position: relative;
   display: flex;
@@ -749,11 +735,6 @@ tbody tr:hover {
   letter-spacing: 0.16em;
 }
 
-.member-main {
-  justify-content: flex-start;
-  gap: 18px;
-  margin-top: 54px;
-}
 .member-avatar {
   display: grid;
   width: 68px;
@@ -766,21 +747,11 @@ tbody tr:hover {
   font-size: 27px;
   font-weight: 800;
 }
-.member-main span,
 .member-foot span {
   color: var(--color-text-muted);
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 0.14em;
-}
-.member-main h2 {
-  margin: 5px 0 2px;
-  font: 800 31px "Barlow Condensed";
-  text-transform: uppercase;
-}
-.member-main p {
-  color: var(--color-text-muted);
-  font: 10px monospace;
 }
 .qr {
   display: grid;
@@ -1153,12 +1124,6 @@ tbody tr:hover {
   .member {
     min-height: auto;
     padding: 23px;
-  }
-  .member-main {
-    margin-top: 38px;
-  }
-  .member-main h2 {
-    font-size: 23px;
   }
   .qr {
     display: none;

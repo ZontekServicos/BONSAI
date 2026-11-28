@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Camera } from "lucide-react";
-import { Avatar, BotaoEditarPerfil, alturaTexto, pesoTexto } from "./Perfil";
+import { Camera, LockKeyhole } from "lucide-react";
+import { Avatar, BotaoEditarPerfil } from "./Perfil";
 
 // Modal carregado só quando o aluno abre (traz o Zod e o tratamento de imagem).
 const EditarPerfil = lazy(() => import("./EditarPerfil"));
@@ -120,60 +120,47 @@ export function Member() {
         <Loading {...profile} />
         <Notice error={cardError} />
         {profile.data && (
-          <section className="member">
+          <section className="member @container">
             <div className="member-top">
               <strong>BONSAI JIU JITSU</strong>
               <span>MEMBRO OFICIAL</span>
             </div>
-            <div className="member-main">
-              {/*
-                Bloco único: foto + nome/lápis e, ao lado da foto, os dados
-                biométricos (altura, peso e, logo abaixo, o IMC calculado pela API).
-                Abaixo de 360px a biometria ocupa a largura toda, sob a foto. Até 720px o
-                bloco ocupa a linha inteira (basis-full) e o QR desce: sem isso o QR
-                dividia a linha e espremia o nome.
-              */}
-              <div className="grid min-w-0 flex-1 grid-cols-[68px_minmax(0,1fr)] items-start gap-x-4 gap-y-3 max-[720px]:basis-full">
-                <button
-                  type="button"
-                  onClick={abrirEdicao}
-                  aria-label="Trocar foto de perfil"
-                  className="member-avatar relative shrink-0 overflow-hidden p-0"
-                >
-                  <Avatar
-                    nome={profile.data.nome}
-                    foto={profile.data.perfil.foto_url}
-                    className="size-full"
-                  />
-                  <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-tl-lg bg-primary-strong text-text-main">
-                    <Camera size={13} aria-hidden="true" />
-                  </span>
-                </button>
-                <div className="min-w-0">
-                  <span>ALUNO</span>
-                  <div className="flex items-center gap-3">
-                    <h2 className="min-w-0 break-words">{profile.data.nome}</h2>
-                    <BotaoEditarPerfil onClick={abrirEdicao} />
+            {/*
+              Leitura imediata: identidade (foto, matrícula, nome em largura
+              total) + IMC à esquerda e o QR grande, em fundo branco, como peça
+              central. Em cartão estreito (celular) tudo empilha e o QR ocupa a
+              largura útil; a partir de ~34rem de cartão o QR vai para a direita.
+            */}
+            <div className="mt-9 grid gap-8 @[34rem]:grid-cols-[minmax(0,1fr)_17rem] @[34rem]:items-center @[34rem]:gap-10 max-[720px]:mt-7">
+              <div className="@container grid min-w-0 gap-6">
+                <div className="flex min-w-0 items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={abrirEdicao}
+                    aria-label="Trocar foto de perfil"
+                    className="member-avatar relative shrink-0 overflow-hidden p-0"
+                  >
+                    <Avatar
+                      nome={profile.data.nome}
+                      foto={profile.data.perfil.foto_url}
+                      className="size-full"
+                    />
+                    <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-tl-lg bg-primary-strong text-text-main">
+                      <Camera size={13} aria-hidden="true" />
+                    </span>
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <span className={ROTULO}>Aluno</span>
+                    <p className="mt-1 font-mono text-xs text-text-muted">
+                      Matrícula {profile.data.perfil.numero_matricula}
+                    </p>
                   </div>
-                  <p>Matrícula {profile.data.perfil.numero_matricula}</p>
+                  <BotaoEditarPerfil onClick={abrirEdicao} />
                 </div>
-                <Biometria
-                  perfil={profile.data.perfil}
-                  onEditar={abrirEdicao}
-                  className="col-span-2 min-[360px]:col-span-1 min-[360px]:col-start-2"
-                />
+                <NomeAluno nome={profile.data.nome} />
+                <Imc perfil={profile.data.perfil} onInformar={abrirEdicao} />
               </div>
-              {card && (
-                <div className="member-qr">
-                  <QRCodeSVG
-                    value={card.qr_token}
-                    size={172}
-                    marginSize={3}
-                    level="M"
-                    title="Carteirinha temporária para leitura na recepção"
-                  />
-                </div>
-              )}
+              <QrCarteirinha token={card?.qr_token} bloqueada={blocked} />
             </div>
             <div className="member-foot">
               <div>
@@ -314,6 +301,67 @@ function MesAtual({ m }: { m: MensalidadeAtual }) {
   );
 }
 
+const ROTULO = "block text-[10px] font-extrabold tracking-[0.16em] text-text-muted uppercase";
+
+/**
+ * Nome sem "picotar": quebra só entre palavras (text-wrap: balance distribui
+ * as linhas) e a fonte se ajusta à largura do cartão (cqi) pela palavra mais
+ * longa, para ela caber inteira. Nomes muito longos (3+ linhas) também reduzem.
+ * overflow-wrap fica só como última defesa contra uma "palavra" absurda.
+ */
+function NomeAluno({ nome }: { nome: string }) {
+  const palavras = nome.trim().split(/\s+/);
+  const maior = Math.max(...palavras.map((p) => p.length));
+  // ~0,56em por letra maiúscula na Barlow Condensed 800; mínimo de 8 evita fonte gigante
+  const largura = Math.max(8, maior, Math.ceil(nome.length / 2.4));
+  return (
+    <h2
+      style={{ "--letras": largura } as CSSProperties}
+      className="min-w-0 font-display text-[clamp(1.25rem,calc(100cqi/(var(--letras)*0.56)),2.25rem)] leading-[1.02] font-extrabold tracking-[0.01em] text-balance text-text-main uppercase [overflow-wrap:break-word]"
+    >
+      {nome}
+    </h2>
+  );
+}
+
+/**
+ * QR em fundo branco com bordas arredondadas (contraste máximo para o leitor
+ * da recepção, mesmo no tema escuro). Ocupa a largura útil até ~17rem. Sem QR
+ * (carregando ou bloqueada) o espaço é mantido: o cartão não "pula".
+ */
+function QrCarteirinha({ token, bloqueada }: { token?: string; bloqueada: boolean }) {
+  const caixa = "mx-auto aspect-square w-full max-w-[17rem] rounded-2xl";
+  if (!token)
+    return (
+      <div
+        className={`${caixa} grid place-items-center border border-dashed border-border-strong bg-surface-raised/60 p-6 text-center text-sm text-text-muted`}
+      >
+        {bloqueada ? (
+          <span className="grid justify-items-center gap-2">
+            <LockKeyhole size={28} aria-hidden="true" className="text-primary-soft" />
+            QR indisponível enquanto houver pendência
+          </span>
+        ) : (
+          <span className="animate-pulse">Gerando QR Code…</span>
+        )}
+      </div>
+    );
+  return (
+    <div
+      className={`${caixa} bg-accent p-3 shadow-[0_18px_40px_-18px_color-mix(in_srgb,var(--color-primary)_55%,transparent)]`}
+    >
+      <QRCodeSVG
+        value={token}
+        size={256}
+        marginSize={2}
+        level="M"
+        title="Carteirinha temporária para leitura na recepção"
+        style={{ width: "100%", height: "auto", display: "block" }}
+      />
+    </div>
+  );
+}
+
 const IMC_ROTULO: Record<Exclude<ImcClassificacao, "menor_de_idade">, string> = {
   abaixo_do_peso: "Abaixo do peso",
   normal: "Peso normal",
@@ -331,73 +379,42 @@ const umaCasa = (v: number) =>
   v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
- * Dados biométricos na carteirinha: altura, peso e, abaixo, o IMC com a faixa.
- * O IMC e a faixa vêm prontos da API (perfil.imc / perfil.imc_classificacao).
- * Usa dl/dt/dd/strong: o CSS legado de .member-main estiliza span e p.
+ * Só o resultado do IMC (valor + faixa), calculado pela API. Altura e peso
+ * ficam na edição do perfil (lápis), não na carteirinha.
  */
-function Biometria({
-  perfil,
-  onEditar,
-  className = "",
-}: {
-  perfil: AlunoProfile;
-  onEditar: () => void;
-  className?: string;
-}) {
-  const rotulo = "block text-[9px] font-extrabold tracking-[0.16em] text-text-muted uppercase";
-  const valor = "block text-base font-bold leading-tight text-text-main tabular-nums";
+function Imc({ perfil, onInformar }: { perfil: AlunoProfile; onInformar: () => void }) {
   const c = perfil.imc_classificacao;
   return (
     <section
-      aria-label="Dados biométricos"
-      className={`min-w-0 rounded-xl border border-border bg-surface-raised/70 p-3 ${className}`}
+      aria-label="IMC"
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-5"
     >
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
-        <div>
-          <dt className={rotulo}>Altura</dt>
-          <dd className={valor}>{alturaTexto(perfil.altura)}</dd>
-        </div>
-        <div>
-          <dt className={rotulo}>Peso</dt>
-          <dd className={valor}>{pesoTexto(perfil.peso)}</dd>
-        </div>
-        <div className="col-span-2 border-t border-border pt-2">
-          <dt className={rotulo}>IMC</dt>
-          <dd className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <strong className={valor}>{perfil.imc == null ? "—" : umaCasa(perfil.imc)}</strong>
-            {c && c !== "menor_de_idade" && (
-              <strong
-                className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${IMC_COR[c]}`}
-              >
-                {IMC_ROTULO[c]}
-              </strong>
-            )}
-          </dd>
-          {c === "menor_de_idade" && (
-            <dd className="mt-1 text-[11px] leading-snug text-text-muted">
-              Menores de 18: avaliar pela curva de crescimento por idade.
-            </dd>
-          )}
-        </div>
-      </dl>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-text-muted">
-        <strong className="font-normal">
-          {perfil.medidas_atualizadas_em
-            ? `Atualizado em ${day(perfil.medidas_atualizadas_em)}`
-            : "Informe sua altura e seu peso."}
-        </strong>
+      <span className={ROTULO}>IMC</span>
+      {perfil.imc == null ? (
         <button
           type="button"
-          onClick={onEditar}
-          className="min-h-8 font-bold text-primary-soft underline-offset-4 hover:underline"
+          onClick={onInformar}
+          className="min-h-8 text-sm font-bold text-primary-soft underline-offset-4 hover:underline"
         >
-          {perfil.altura == null || perfil.peso == null ? "Informar medidas" : "Atualizar"}
+          Informar altura e peso
         </button>
-      </div>
-      {perfil.imc != null && c !== "menor_de_idade" && (
-        <strong className="mt-1 block text-[10px] font-normal text-text-muted">
-          IMC: referência OMS para adultos; não substitui avaliação profissional.
-        </strong>
+      ) : (
+        <>
+          <strong className="font-display text-2xl leading-none font-extrabold text-text-main tabular-nums">
+            {umaCasa(perfil.imc)}
+          </strong>
+          {c && c !== "menor_de_idade" ? (
+            <strong
+              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${IMC_COR[c]}`}
+            >
+              {IMC_ROTULO[c]}
+            </strong>
+          ) : (
+            c === "menor_de_idade" && (
+              <small className="text-xs text-text-muted">avaliar pela curva por idade</small>
+            )
+          )}
+        </>
       )}
     </section>
   );

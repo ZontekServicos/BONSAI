@@ -36,6 +36,10 @@ import { PainelMensalidades } from "./components/PainelMensalidades";
 import { Member } from "./components/Member";
 import { Loja } from "./components/Loja";
 import { Turmas } from "./components/Turmas";
+import { AvisoCookies, LinksLegais, rotaLegal } from "./components/Consentimento";
+
+// Termos, Privacidade e Segurança: páginas públicas, carregadas só quando abertas.
+const DocumentoLegal = lazy(() => import("./components/Legal"));
 
 // Ficha por convite: página pública, carregada só quando aberta (traz o Zod).
 const CadastroPorConvite = lazy(() =>
@@ -255,6 +259,11 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
             <p className="mt-6 text-center text-[13px] leading-relaxed text-text-muted short:mt-4">
               Use o e-mail e a senha cadastrados pela academia.
             </p>
+            {/* LGPD: os documentos abrem antes do login, em páginas públicas. */}
+            <p className="mt-4 text-center text-xs leading-relaxed text-text-muted short:mt-3">
+              Ao entrar, você concorda com os Termos de Uso e a Política de Privacidade.
+            </p>
+            <LinksLegais className="mt-1.5" />
 
             {DEMO_LOGIN_ENABLED && (
               <section aria-labelledby="demo-title" className="mt-6 short:mt-4">
@@ -342,6 +351,21 @@ const SUBTITLE: Record<UserRole, string> = {
   aluno: "Acompanhe sua evolução dentro e fora do tatame.",
 };
 export default function App() {
+  return (
+    <>
+      <Rotas />
+      <AvisoCookies />
+    </>
+  );
+}
+function Rotas() {
+  const legal = rotaLegal(window.location.pathname);
+  if (legal)
+    return (
+      <Suspense fallback={<main className="min-h-dvh bg-background" />}>
+        <DocumentoLegal rota={legal} />
+      </Suspense>
+    );
   // /cadastro?token=… não depende de login: o convite é a credencial.
   if (window.location.pathname.replace(/\/$/, "") === "/cadastro")
     return (
