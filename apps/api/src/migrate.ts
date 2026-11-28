@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import pg from "pg";
+import { MIGRACOES } from "./migrations.js";
 
 // A single connection holds the migration lock across every migration.
 export async function migrate(connectionString = process.env.DATABASE_URL) {
@@ -13,18 +14,7 @@ export async function migrate(connectionString = process.env.DATABASE_URL) {
     await client.query(
       "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())",
     );
-    for (const name of [
-      "schema.sql",
-      "migrations/0002_runtime.sql",
-      "migrations/0003_search.sql",
-      "migrations/0004_papeis_modalidades.sql",
-      "migrations/0005_cadastro_aluno.sql",
-      "migrations/0006_ajustes_ficha_professor.sql",
-      "migrations/0007_convites.sql",
-      "migrations/0008_perfil_aluno.sql",
-      "migrations/0009_loja_catalogo.sql",
-      "migrations/0010_turmas.sql",
-    ]) {
+    for (const name of MIGRACOES) {
       const raw = await readFile(resolve("database", name), "utf8");
       const checksum = createHash("sha256").update(raw.replace(/\r\n/g, "\n")).digest("hex");
       const exists = (

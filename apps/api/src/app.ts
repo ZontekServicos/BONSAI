@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import cookie from "@fastify/cookie";
@@ -20,6 +20,7 @@ import { perfilRoutes } from "./modules/perfil.js";
 import { lojaRoutes } from "./modules/loja.js";
 import { notificacoesRoutes } from "./modules/notificacoes.js";
 import { turmasRoutes } from "./modules/turmas.js";
+import { migracoesPendentes } from "./migrations.js";
 import { FOTO_MAX_BYTES, FOTO_MIMES } from "../../../src/lib/imagem.js";
 import { presenceStream } from "./stream.js";
 
@@ -110,6 +111,18 @@ export async function buildApp(
       return reply
         .code(404)
         .send({ error: { code: "NAO_ENCONTRADO", message: "Registro não encontrado." } });
+    // Tabela/coluna inexistente: o código é mais novo que o banco (migração
+    // não aplicada). Mensagem clara em vez do 500 genérico.
+    if (e.code === "42P01" || e.code === "42703") {
+      app.log.error({ code: e.code, request_id: _r.id }, "Database schema is behind the code");
+      return reply.code(503).send({
+        error: {
+          code: "BANCO_DESATUALIZADO",
+          message:
+            "O banco de dados está desatualizado em relação ao sistema (migração pendente). Avise o suporte para rodar as migrações.",
+        },
+      });
+    }
     if (["23514", "23503", "22003", "22007", "22008", "22P02"].includes(e.code ?? ""))
       return reply.code(422).send({
         error: {
@@ -127,8 +140,12 @@ export async function buildApp(
       .code(500)
       .send({ error: { code: "ERRO_INTERNO", message: "Não foi possível concluir a operação." } });
   });
-  const health = async () => {
-    await db.query("SELECT 1");
+  // Saudável = banco responde E tem todas as migrações que este código usa.
+  // O Railway usa /health no deploy: sem as migrações o deploy não entra no ar.
+  const health = async (_r: FastifyRequest, reply: FastifyReply) => {
+    const pendentes = await migracoesPendentes(db);
+    if (pendentes.length)
+      return reply.code(503).send({ status: "migracoes_pendentes", db: "ok", pendentes });
     return { status: "ok", db: "ok" };
   };
   app.get("/health", health);

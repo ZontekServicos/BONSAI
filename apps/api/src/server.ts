@@ -1,9 +1,17 @@
 import { readConfig } from "./config.js";
 import { createDatabase } from "./db.js";
 import { buildApp } from "./app.js";
+import { migracoesPendentes } from "./migrations.js";
 const config = readConfig();
 const db = createDatabase(config);
 const app = await buildApp(config, db);
+// Aviso alto e claro no log do deploy; o /health também responde 503.
+const pendentes = await migracoesPendentes(db).catch(() => []);
+if (pendentes.length)
+  app.log.error(
+    { pendentes },
+    "Migrações pendentes: rode `pnpm db:migrate` (node apps/api/dist/migrate.js) antes de usar o sistema",
+  );
 let stopping = false;
 async function stop() {
   if (stopping) return;

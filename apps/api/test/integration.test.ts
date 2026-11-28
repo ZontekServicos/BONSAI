@@ -2908,3 +2908,90 @@ describe("QR scanner check-in (POST /presencas/check-in with qr_token)", () => {
     expect((await db.query("SELECT 1 FROM attendance")).rowCount).toBe(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Turma sem professor, busca por e-mail e banco atrás do código (migração
+// pendente): o erro relatado em produção era a 0010 ausente (42P01).
+// ---------------------------------------------------------------------------
+describe("class without teacher, e-mail search and pending migrations", () => {
+  it("accepts an explicit null teacher (the column is nullable) and clears it on edit", async () => {
+    const coluna = await one(
+      db,
+      `SELECT is_nullable FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = 'turmas' AND column_name = 'professor_id'`,
+    );
+    expect(coluna.is_nullable).toBe("YES");
+    // exatamente o corpo que o modal envia com "Sem professor definido"
+    const res = await request("POST", "/turmas", {
+      nome: "Sem Professor",
+      horario: null,
+      modalidade: null,
+      professor_id: null,
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ professor_id: null, professor_nome: null, horario: null });
+    const prof = await user("prof.null@example.test", "professor");
+    const id = res.json().id;
+    expect(
+      (await request("PATCH", `/turmas/${id}`, { professor_id: prof })).json().professor_id,
+    ).toBe(prof);
+    expect(
+      (await request("PATCH", `/turmas/${id}`, { professor_id: null })).json().professor_id,
+    ).toBeNull();
+  });
+
+  it("finds students by full or partial e-mail (search used by the class form)", async () => {
+    const id = await user("Fulano.Busca@Turma-Email.test");
+    for (const q of ["fulano.busca@turma-email.test", "@turma-email", "FULANO.BUSCA"]) {
+      const res = await request(
+        "GET",
+        `/alunos?page_size=100&sort=nome&q=${encodeURIComponent(q)}`,
+      );
+      expect(res.statusCode, q).toBe(200);
+      expect(
+        res.json().data.map((a: { id: string }) => a.id),
+        q,
+      ).toEqual([id]);
+    }
+  });
+
+  it("answers BANCO_DESATUALIZADO instead of a generic 500 when a table is missing", async () => {
+    await db.query("ALTER TABLE turma_alunos RENAME TO turma_alunos_off");
+    try {
+      for (const path of ["/alunos?q=alguem", "/turmas"]) {
+        const res = await request("GET", path);
+        expect(res.statusCode, path).toBe(503);
+        expect(res.json().error.code, path).toBe("BANCO_DESATUALIZADO");
+      }
+    } finally {
+      await db.query("ALTER TABLE turma_alunos_off RENAME TO turma_alunos");
+    }
+    expect((await request("GET", "/alunos?q=alguem")).statusCode).toBe(200);
+  });
+
+  it("fails /health (503) while a migration the code needs is not applied", async () => {
+    const { MIGRACOES } = await import("../src/migrations.js");
+    const health = () => app.inject({ method: "GET", url: "/health" });
+    // banco nunca migrado pelo migrate.ts: tudo pendente
+    let res = await health();
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({ status: "migracoes_pendentes", pendentes: [...MIGRACOES] });
+    await db.query(
+      "CREATE TABLE schema_migrations (name text PRIMARY KEY, checksum text NOT NULL)",
+    );
+    try {
+      await db.query("INSERT INTO schema_migrations SELECT unnest($1::text[]), 'x'", [
+        MIGRACOES.filter((m) => m !== "migrations/0010_turmas.sql"),
+      ]);
+      res = await health();
+      expect(res.statusCode).toBe(503);
+      expect(res.json().pendentes).toEqual(["migrations/0010_turmas.sql"]);
+      await db.query("INSERT INTO schema_migrations VALUES ('migrations/0010_turmas.sql', 'x')");
+      res = await app.inject({ method: "GET", url: "/api/v1/health" });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ status: "ok", db: "ok" });
+    } finally {
+      await db.query("DROP TABLE schema_migrations");
+    }
+  });
+});
