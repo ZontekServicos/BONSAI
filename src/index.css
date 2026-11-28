@@ -26,6 +26,26 @@
   --color-border-strong: #6b6b6b; /* contorno de controles: 3,3:1 na surface ✓ (WCAG 1.4.11) */
   --color-success: #3ddc84; /* status "ativo"/confirmações: 9,8:1 na surface ✓ */
 
+  /* Faixas de Jiu-Jitsu (carteirinha). Contraste da cor contra a surface
+     (#1a1a1a, WCAG 1.4.11 pede 3:1); toda faixa ainda tem contorno
+     border-strong (3,3:1), que é o que garante a preta. #0000ff puro daria 2,0:1.
+     Adulto: tons sóbrios */
+  --color-faixa-branca: #f2f0ea; /* 15,3:1 */
+  --color-faixa-azul: #3a6cc8; /* 3,4:1 */
+  --color-faixa-roxa: #8a58c4; /* 3,5:1 */
+  --color-faixa-marrom: #9a6842; /* 3,7:1 */
+  --color-faixa-preta: #0d0d0d; /* contorno garante a forma */
+  --color-faixa-vermelha: #cc2b2b; /* coral/vermelha: 3,3:1 */
+  /* Infantil: tons saturados, distinção imediata das adultas */
+  --color-faixa-cinza: #9a9a9a; /* 6,2:1 */
+  --color-faixa-amarela: #ffd000; /* 11,8:1 */
+  --color-faixa-laranja: #ff7f00; /* 6,9:1 */
+  --color-faixa-verde: #12b84a; /* 6,6:1 */
+  /* Ponteira e fita dos graus */
+  --color-faixa-ponteira: #111111;
+  --color-faixa-ponteira-preta: #c8102e;
+  --color-faixa-grau: #ffffff; /* fita branca sobre a ponteira: 18,9:1 e 5,9:1 */
+
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --animate-alert-in: alert-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
   @keyframes alert-in {

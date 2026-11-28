@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Camera, LockKeyhole } from "lucide-react";
-import { Avatar, BotaoEditarPerfil } from "./Perfil";
+import { Avatar, BotaoEditarPerfil, alturaTexto, pesoTexto } from "./Perfil";
 
 // Modal carregado só quando o aluno abre (traz o Zod e o tratamento de imagem).
 const EditarPerfil = lazy(() => import("./EditarPerfil"));
@@ -31,8 +31,9 @@ import {
   brl,
   day,
   time,
-  graduacaoTexto,
 } from "./ui";
+import { MODALIDADE_COM_FAIXA } from "../types/contract";
+import { FaixaVisual, legendaGrau } from "./Faixa";
 
 export function Member() {
   const [revision, setRevision] = useState(0);
@@ -157,7 +158,10 @@ export function Member() {
                   </div>
                   <BotaoEditarPerfil onClick={abrirEdicao} />
                 </div>
-                <NomeAluno nome={profile.data.nome} />
+                <div className="grid min-w-0 gap-4">
+                  <NomeAluno nome={profile.data.nome} />
+                  <Graduacao perfil={profile.data.perfil} />
+                </div>
                 <Imc perfil={profile.data.perfil} onInformar={abrirEdicao} />
               </div>
               <QrCarteirinha token={card?.qr_token} bloqueada={blocked} />
@@ -166,10 +170,6 @@ export function Member() {
               <div>
                 <span>MODALIDADE</span>
                 <strong>{labels[profile.data.perfil.modalidade]}</strong>
-              </div>
-              <div>
-                <span>GRADUAÇÃO</span>
-                <strong>{graduacaoTexto(profile.data.perfil)}</strong>
               </div>
               <div>
                 <span>PRESENÇAS</span>
@@ -306,21 +306,44 @@ const ROTULO = "block text-[10px] font-extrabold tracking-[0.16em] text-text-mut
 /**
  * Nome sem "picotar": quebra só entre palavras (text-wrap: balance distribui
  * as linhas) e a fonte se ajusta à largura do cartão (cqi) pela palavra mais
- * longa, para ela caber inteira. Nomes muito longos (3+ linhas) também reduzem.
+ * longa, para ela caber inteira. Teto de 28px e peso 700: imponente sem dominar
+ * o cartão; nomes longos (3+ linhas) reduzem até 18px.
  * overflow-wrap fica só como última defesa contra uma "palavra" absurda.
  */
 function NomeAluno({ nome }: { nome: string }) {
   const palavras = nome.trim().split(/\s+/);
   const maior = Math.max(...palavras.map((p) => p.length));
-  // ~0,56em por letra maiúscula na Barlow Condensed 800; mínimo de 8 evita fonte gigante
-  const largura = Math.max(8, maior, Math.ceil(nome.length / 2.4));
+  // ~0,56em por letra maiúscula na Barlow Condensed 700; mínimo de 12 contém nomes curtos
+  const largura = Math.max(12, maior, Math.ceil(nome.length / 2));
   return (
     <h2
       style={{ "--letras": largura } as CSSProperties}
-      className="min-w-0 font-display text-[clamp(1.25rem,calc(100cqi/(var(--letras)*0.56)),2.25rem)] leading-[1.02] font-extrabold tracking-[0.01em] text-balance text-text-main uppercase [overflow-wrap:break-word]"
+      className="min-w-0 font-display text-[clamp(1.125rem,calc(100cqi/(var(--letras)*0.56)),1.75rem)] leading-[1.05] font-bold tracking-[0.03em] text-balance text-text-main uppercase [overflow-wrap:break-word]"
     >
       {nome}
     </h2>
+  );
+}
+
+/**
+ * Jiu-Jitsu: faixa desenhada + legenda pequena (o texto é a informação
+ * acessível; a barra é decorativa). Demais modalidades: só o nível técnico.
+ */
+function Graduacao({ perfil }: { perfil: AlunoProfile }) {
+  if (perfil.modalidade !== MODALIDADE_COM_FAIXA)
+    return (
+      <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-text-main">
+        <span className={ROTULO}>Nível</span>
+        <strong className="font-semibold">{perfil.faixa}</strong>
+      </p>
+    );
+  return (
+    <section aria-label="Graduação" className="grid min-w-0 gap-2">
+      <FaixaVisual faixa={perfil.faixa} graus={perfil.graduacao_nivel} />
+      <p className="text-xs text-text-muted">
+        {perfil.faixa} · {legendaGrau(perfil.graduacao_nivel)}
+      </p>
+    </section>
   );
 }
 
@@ -379,11 +402,13 @@ const umaCasa = (v: number) =>
   v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
- * Só o resultado do IMC (valor + faixa), calculado pela API. Altura e peso
- * ficam na edição do perfil (lápis), não na carteirinha.
+ * IMC em destaque (valor + classificação, calculado pela API) e, logo abaixo,
+ * altura e peso em letra pequena: informação presente sem poluir o cartão.
+ * A edição das medidas fica no lápis.
  */
 function Imc({ perfil, onInformar }: { perfil: AlunoProfile; onInformar: () => void }) {
   const c = perfil.imc_classificacao;
+  const temMedida = perfil.altura != null || perfil.peso != null;
   return (
     <section
       aria-label="IMC"
@@ -415,6 +440,15 @@ function Imc({ perfil, onInformar }: { perfil: AlunoProfile; onInformar: () => v
             )
           )}
         </>
+      )}
+      {temMedida && (
+        <p className="basis-full text-xs text-text-muted tabular-nums">
+          Altura {alturaTexto(perfil.altura)}{" "}
+          <span aria-hidden="true" className="mx-1 text-border-strong">
+            ·
+          </span>{" "}
+          Peso {pesoTexto(perfil.peso)}
+        </p>
       )}
     </section>
   );
