@@ -14,6 +14,7 @@ import type {
 import { MODALIDADE_COM_FAIXA } from "../types/contract";
 import { Avatar, alturaTexto, pesoTexto } from "./Perfil";
 import { Chamada } from "./Chamada";
+import { EmergencyView } from "./Emergencia";
 import { BotaoScanner } from "./Scanner";
 import { api, errorMessage } from "../lib/api";
 import {
@@ -477,6 +478,8 @@ function StudentDetail({
       <Loading {...r} />
       {a && (
         <>
+          {/* No topo: numa crise, sangue e contato sem rolar a tela. */}
+          <EmergencyView id={id} />
           <Card title={a.nome}>
             <div className="flex items-center gap-4">
               <Avatar
