@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "pnpm run typecheck && vite build && pnpm run build:api",
-    "build:api": "tsup apps/api/src/server.ts apps/api/src/migrate.ts apps/api/src/bootstrap-admin.ts apps/api/src/jobs/diario.ts --format esm --target node22 --out-dir apps/api/dist --clean",
+    "build:api": "tsup apps/api/src/server.ts apps/api/src/migrate.ts apps/api/src/bootstrap-admin.ts apps/api/src/jobs/diario.ts apps/api/src/jobs/lembretes.ts --format esm --target node22 --out-dir apps/api/dist --clean",
     "typecheck": "tsc --noEmit && tsc -p apps/api/tsconfig.json",
     "dev:api": "tsx watch --env-file=.env apps/api/src/server.ts",
     "start": "node apps/api/dist/server.js",
@@ -14,6 +14,7 @@
     "admin:create": "node apps/api/dist/bootstrap-admin.js",
     "demo:seed": "tsx --env-file=.env apps/api/src/seed-demo.ts",
     "job:daily": "node apps/api/dist/jobs/diario.js",
+    "job:lembretes": "node apps/api/dist/jobs/lembretes.js",
     "test": "vitest run",
     "audit:queries": "node scripts/query-audit.mjs",
     "lint:colors": "node scripts/check-colors.mjs",

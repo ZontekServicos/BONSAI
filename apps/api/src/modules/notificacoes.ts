@@ -45,7 +45,88 @@ export const valorBR = (valor: string) => {
   return `${inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${centavos.padEnd(2, "0")}`;
 };
 
-const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0];
+export const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0];
+
+export type Destinatario = { tipo: "aluno" | "responsavel"; nome: string; whatsapp: string };
+
+/**
+ * Quem recebe as mensagens de cobrança (manual e automática):
+ * menor → SEMPRE o responsável; maior → o próprio aluno, senão o responsável.
+ */
+export function destinatarioCobranca(c: {
+  menor: boolean;
+  aluno_nome: string;
+  aluno_whatsapp: string | null;
+  responsavel_nome: string | null;
+  responsavel_whatsapp: string | null;
+}): Destinatario | null {
+  const responsavel = c.responsavel_whatsapp
+    ? {
+        tipo: "responsavel" as const,
+        nome: c.responsavel_nome ?? "",
+        whatsapp: c.responsavel_whatsapp,
+      }
+    : null;
+  const aluno = c.aluno_whatsapp
+    ? { tipo: "aluno" as const, nome: c.aluno_nome, whatsapp: c.aluno_whatsapp }
+    : null;
+  return c.menor ? responsavel : (aluno ?? responsavel);
+}
+
+/** "Ana", "Ana e Bia", "Ana, Bia e Caio". */
+const lista = (nomes: string[]) =>
+  nomes.length < 2 ? (nomes[0] ?? "") : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
+
+/** Soma de valores decimais em string ("150.00") sem erro de ponto flutuante. */
+const soma = (valores: string[]) => {
+  const c = valores.reduce((t, v) => t + Math.round(Number(v) * 100), 0);
+  return `${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")}`;
+};
+
+export type TipoLembrete = "vencimento" | "apos_3_dias";
+
+/**
+ * "Lembrete de Continuidade": tom acolhedor, foco em seguir treinando, sem
+ * cara de aviso de débito. Uma mensagem por destinatário (irmãos juntos).
+ *   vencimento  → no dia do vencimento;
+ *   apos_3_dias → 3 dias depois, se ainda em aberto.
+ */
+export function mensagemLembrete(m: {
+  tipo: TipoLembrete;
+  destinatario: Destinatario;
+  /** Mensalidades desta mensagem (do aluno ou dos alunos do responsável). */
+  itens: { aluno: string; competencia: string; valor: string }[];
+  pix?: string;
+}) {
+  const proprio = m.destinatario.tipo === "aluno";
+  const alunos = [...new Set(m.itens.map((i) => primeiroNome(i.aluno)))];
+  const competencias = [...new Set(m.itens.map((i) => i.competencia))];
+  const mes = competencias.length === 1 ? competenciaPorExtenso(competencias[0]) : null;
+  const varias = m.itens.length > 1;
+  // Sempre com artigo: "a sua mensalidade de…", "as mensalidades de Ana e Bia (…)".
+  const mensalidade = proprio
+    ? `${varias ? "as suas mensalidades" : "a sua mensalidade"}${mes ? ` de ${mes}` : ""}`
+    : `${varias ? "as mensalidades" : "a mensalidade"} de ${lista(alunos)}${mes ? ` (${mes})` : ""}`;
+  const quem = proprio
+    ? "você continue"
+    : `${lista(alunos)} ${alunos.length > 1 ? "continuem" : "continue"}`;
+  const pagamento =
+    ` Valor: R$ ${valorBR(soma(m.itens.map((i) => i.valor)))}.` +
+    (m.pix ? ` Se for prático, a chave Pix é ${m.pix}.` : "");
+  const ola = `Olá, ${primeiroNome(m.destinatario.nome)}! Tudo bem? 🥋`;
+  if (m.tipo === "vencimento")
+    return (
+      // "a data d" + "a sua mensalidade" → "a data da sua mensalidade"
+      `${ola} Passando para lembrar que a data d${mensalidade} chegou. ` +
+      `Queremos garantir que ${quem} evoluindo nos treinos sem interrupções!${pagamento} ` +
+      `Se precisar de qualquer ajuda com o pagamento ou quiser tirar alguma dúvida, estou à disposição. Um abraço!`
+    );
+  return (
+    `${ola} Vimos que ${mensalidade} ainda ${varias ? "estão" : "está"} em aberto. ` +
+    `Sabemos que a rotina às vezes aperta, e queremos que ${quem} treinando com a gente sem interrupções.${pagamento} ` +
+    `Se quiser combinar o pagamento ou tiver qualquer dúvida, é só responder esta mensagem. Um abraço!`
+  );
+}
 
 export const mensagemCobranca = (m: {
   destinatario: string;
@@ -95,21 +176,13 @@ export function notificacoesRoutes(app: FastifyInstance, ctx: Context) {
       if (c.status === "pago" || c.no_caixa)
         fail(409, "MENSALIDADE_JA_PAGA", "Esta mensalidade já está paga.");
 
-      const responsavel = c.responsavel_whatsapp
-        ? {
-            tipo: "responsavel" as const,
-            nome: c.responsavel_nome as string,
-            whatsapp: c.responsavel_whatsapp as string,
-          }
-        : null;
-      const aluno = c.aluno_whatsapp
-        ? {
-            tipo: "aluno" as const,
-            nome: c.aluno_nome as string,
-            whatsapp: c.aluno_whatsapp as string,
-          }
-        : null;
-      const destinatario = c.menor ? responsavel : (aluno ?? responsavel);
+      const destinatario = destinatarioCobranca({
+        menor: c.menor,
+        aluno_nome: c.aluno_nome,
+        aluno_whatsapp: c.aluno_whatsapp,
+        responsavel_nome: c.responsavel_nome,
+        responsavel_whatsapp: c.responsavel_whatsapp,
+      });
       if (!destinatario)
         fail(
           422,

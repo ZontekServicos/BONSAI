@@ -50,8 +50,28 @@ No Railway, execute `node apps/api/dist/bootstrap-admin.js` dentro de um shell c
 - A rotina garante as cobranças do mês atual em toda execução e, a partir do dia 25, também as do mês seguinte. Vencimentos já existentes são ignorados. Mudança no dia padrão pode criar outro vencimento na mesma competência: revise cobranças existentes antes dessa mudança, pois a unicidade do contrato é por aluno e data de vencimento.
 - Alunos inativos não recebem novas cobranças. Não há plano individual persistido no contrato; valores individuais podem ser passados no lote administrativo. Cobranças já criadas não são reescritas pelo cron.
 - Bloqueia quando `vencimento + carência < hoje` em São Paulo. Inadimplência não impede login; impede emissão/validação da carteirinha e check-in. Pagamento recalcula a situação imediatamente.
-- A automação gera registros de cobrança. Não há gateway bancário, emissão automática de Pix/boleto, envio de notificações ou débito em conta no contrato. Recebimento é confirmado pela recepção com o método usado.
+- A automação gera registros de cobrança. Não há gateway bancário, emissão automática de Pix/boleto ou débito em conta no contrato. Notificações automáticas só com os lembretes abaixo, que são opcionais. Recebimento é confirmado pela recepção com o método usado.
 - O leitor da recepção deve fornecer o conteúdo do QR no campo de validação (leitor físico ou aplicativo). A interface não solicita acesso à câmera.
+
+## Lembretes de mensalidade por WhatsApp
+
+Lembretes de tom acolhedor ("Lembrete de Continuidade"), enviados pela Evolution API (v2). Desligados por padrão.
+
+- **Quando:** uma vez no dia do vencimento e, se a mensalidade ainda estiver em aberto, uma vez 3 dias depois. Se uma execução falhar, o lembrete ainda sai nos dias seguintes (até o 2º dia para o primeiro, até o 6º para o segundo).
+- **Filtro de empatia:** um número nunca recebe lembrete em dias seguidos nem duas vezes no mesmo dia. Irmãos vão numa mensagem só para o responsável.
+- **Para quem:** a mesma regra da cobrança manual (menor → sempre o responsável; maior → o próprio aluno, senão o responsável). Alunos inativos e mensalidades já pagas (no caixa) ficam de fora.
+- **Sem envio duplicado:** cada envio é registrado em `lembretes_cobranca` antes da chamada à API. Se o processo cair no meio, o lembrete não é reenviado. Só erros confirmados da API são tentados de novo, até 3 vezes.
+- **Respostas:** chegam no WhatsApp da instância e são respondidas por uma pessoa.
+
+Para ativar no Railway:
+
+1. Suba a Evolution API (serviço próprio ou hospedado) e conecte o número da academia a uma instância.
+2. Crie **outro** serviço cron com o mesmo código e a config `railway.lembretes.json`. Ele roda às 12:00 UTC (09:00 em São Paulo), separado do cron das 03:00 para ninguém receber cobrança de madrugada. O próprio job também se recusa a enviar fora do intervalo das 08:00 às 20:59 em São Paulo.
+3. Nesse serviço, defina `DATABASE_URL` e as variáveis da API, mais `EVOLUTION_API_URL` (HTTPS, ou `http://…railway.internal` na rede privada), `EVOLUTION_API_KEY` e `EVOLUTION_INSTANCE`. `PIX_CHAVE` entra na mensagem, se estiver definida. A chave da Evolution fica só nas variáveis do Railway.
+4. Antes de ligar, rode `node apps/api/dist/jobs/lembretes.js --simular` num shell do serviço. O comando mostra as mensagens do dia, com o telefone mascarado, sem gravar nem enviar.
+5. Depois defina `LEMBRETES_ENABLED=true`. Os logs trazem só contagens: enviados, falharam, adiados e sem_whatsapp.
+
+Para auditar: `SELECT tipo, status, dia_envio, tentativas, erro FROM lembretes_cobranca ORDER BY created_at DESC;`
 
 ## Git
 

@@ -112,6 +112,7 @@ beforeAll(async () => {
   await db.query(await readFile("database/migrations/0008_perfil_aluno.sql", "utf8"));
   await db.query(await readFile("database/migrations/0009_loja_catalogo.sql", "utf8"));
   await db.query(await readFile("database/migrations/0010_turmas.sql", "utf8"));
+  await db.query(await readFile("database/migrations/0011_lembretes_cobranca.sql", "utf8"));
   app = await buildApp(config, db, { logger: false, stream: false });
   await app.ready();
   passwordHash = await hashPassword(password);
@@ -2993,5 +2994,283 @@ describe("class without teacher, e-mail search and pending migrations", () => {
     } finally {
       await db.query("DROP TABLE schema_migrations");
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Lembretes automáticos (job lembretes.js): "Lembrete de Continuidade".
+// Envio falso (sem rede) e data de referência fixa.
+// ---------------------------------------------------------------------------
+describe("automatic billing reminders (lembretes job)", () => {
+  const D = "2026-03-10";
+  const dia = (n: number) => {
+    const d = new Date(`${D}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  let enviados: { numero: string; texto: string }[];
+  let falhar: (numero: string) => boolean;
+  const enviar = async (numero: string, texto: string) => {
+    if (falhar(numero)) throw new Error("Evolution API respondeu 500: indisponível");
+    enviados.push({ numero, texto });
+  };
+  const rodar = async (n: number, simular = false) => {
+    const { lembretes } = await import("../src/jobs/lembretes-service.js");
+    return lembretes(db, config, { enviar, hoje: dia(n), simular });
+  };
+  const doAluno = (id: string, extra = "") =>
+    one(
+      db,
+      `SELECT l.status, l.tentativas, l.erro FROM lembretes_cobranca l
+         JOIN financeiro f USING (payment_id) WHERE f.user_id = $1 ${extra}`,
+      [id],
+    );
+  beforeEach(() => {
+    enviados = [];
+    falhar = () => false;
+  });
+  async function aluno(o: {
+    nome: string;
+    email: string;
+    nascimento?: string;
+    whatsapp?: string | null;
+    responsavel?: string;
+  }) {
+    const id = await user(o.email);
+    await db.query("UPDATE users SET nome=$2 WHERE id=$1", [id, o.nome]);
+    await db.query(
+      "UPDATE aluno_profile SET data_nascimento=$2, whatsapp=$3, responsavel_id=$4 WHERE user_id=$1",
+      [id, o.nascimento ?? "1990-01-01", o.whatsapp ?? null, o.responsavel ?? null],
+    );
+    return id;
+  }
+  const responsavel = async (nome: string, whatsapp: string) =>
+    (
+      await one(
+        db,
+        `INSERT INTO responsaveis(nome, parentesco, whatsapp, telefone_emergencia)
+         VALUES ($1, 'mae', $2, '5511900009999') RETURNING id`,
+        [nome, whatsapp],
+      )
+    ).id as string;
+  const mensalidade = async (user_id: string, vencimento: string, valor = "150.00") =>
+    (
+      await one(
+        db,
+        "INSERT INTO financeiro(user_id, valor, data_vencimento) VALUES ($1,$2,$3) RETURNING payment_id",
+        [user_id, valor, vencimento],
+      )
+    ).payment_id as string;
+
+  it("sends the welcoming reminder once on the due date: adult to self, minors grouped to the guardian", async () => {
+    const ana = await aluno({
+      nome: "Ana Souza",
+      email: "ana@lembrete.test",
+      whatsapp: "5511911110001",
+    });
+    const marta = await responsavel("Marta Lima", "5511922220000");
+    const lucas = await aluno({
+      nome: "Lucas Lima",
+      email: "lucas@lembrete.test",
+      nascimento: "2015-06-01",
+      whatsapp: "5511933330000",
+      responsavel: marta,
+    });
+    const bia = await aluno({
+      nome: "Bia Lima",
+      email: "bia@lembrete.test",
+      nascimento: "2017-02-01",
+      responsavel: marta,
+    });
+    await mensalidade(ana, D);
+    await mensalidade(lucas, D, "120.00");
+    await mensalidade(bia, D, "120.00");
+
+    const r = await rodar(0);
+    expect(r).toMatchObject({ hoje: D, enviados: 2, falharam: 0, adiados: 0, sem_whatsapp: 0 });
+    const para = Object.fromEntries(enviados.map((e) => [e.numero, e.texto]));
+    expect(para["5511911110001"]).toBe(
+      "Olá, Ana! Tudo bem? 🥋 Passando para lembrar que a data da sua mensalidade de março de 2026 chegou. " +
+        "Queremos garantir que você continue evoluindo nos treinos sem interrupções! " +
+        "Valor: R$ 150,00. Se for prático, a chave Pix é financeiro@academia.test. " +
+        "Se precisar de qualquer ajuda com o pagamento ou quiser tirar alguma dúvida, estou à disposição. Um abraço!",
+    );
+    // Menor: sempre o responsável, mesmo com WhatsApp próprio; irmãos numa mensagem só
+    // (nomes em ordem alfabética).
+    expect(para["5511922220000"]).toContain(
+      "Olá, Marta! Tudo bem? 🥋 Passando para lembrar que a data das mensalidades de Bia e Lucas (março de 2026) chegou. " +
+        "Queremos garantir que Bia e Lucas continuem evoluindo",
+    );
+    expect(para["5511922220000"]).toContain("Valor: R$ 240,00.");
+    expect(para["5511933330000"]).toBeUndefined();
+
+    const linhas = await db.query(
+      "SELECT tipo, status, dia_envio, tentativas FROM lembretes_cobranca ORDER BY destinatario",
+    );
+    expect(linhas.rows).toHaveLength(3);
+    for (const l of linhas.rows)
+      expect(l).toMatchObject({
+        tipo: "vencimento",
+        status: "enviado",
+        dia_envio: D,
+        tentativas: 1,
+      });
+
+    // Mesmo dia de novo: nada (um de cada tipo por mensalidade).
+    enviados = [];
+    expect(await rodar(0)).toMatchObject({ enviados: 0 });
+    expect(enviados).toEqual([]);
+  });
+
+  it("follows up only 3 days later, never on consecutive days, and stops once paid", async () => {
+    const ana = await aluno({
+      nome: "Ana Souza",
+      email: "ana2@lembrete.test",
+      whatsapp: "5511911110002",
+    });
+    const pedro = await aluno({
+      nome: "Pedro Alves",
+      email: "pedro@lembrete.test",
+      whatsapp: "5511911110003",
+    });
+    await mensalidade(ana, D);
+    const pagaDepois = await mensalidade(pedro, D);
+    // Carla tem duas cobranças em dias seguidos: a 2ª espera um dia de folga.
+    const carla = await aluno({
+      nome: "Carla Dias",
+      email: "carla@lembrete.test",
+      whatsapp: "5511911110004",
+    });
+    await mensalidade(carla, D);
+    await mensalidade(carla, dia(1), "80.00");
+
+    expect(await rodar(0)).toMatchObject({ enviados: 3 });
+    // D+1: a 2ª da Carla está no dia, mas ela recebeu ontem → adiada.
+    expect(await rodar(1)).toMatchObject({ enviados: 0, adiados: 1 });
+    // Pedro paga.
+    const pago = await request("PATCH", `/mensalidades/${pagaDepois}/pagar`, {
+      metodo_pagamento: "pix",
+    });
+    expect(pago.statusCode).toBe(200);
+    enviados = [];
+    // D+2: sai a da Carla (folga de um dia respeitada).
+    expect(await rodar(2)).toMatchObject({ enviados: 1, adiados: 0 });
+    expect(enviados.map((e) => e.numero)).toEqual(["5511911110004"]);
+    expect(enviados[0].texto).toContain("Valor: R$ 80,00.");
+    enviados = [];
+    // D+3: 2º lembrete só para quem segue em aberto (Ana); Carla recebeu ontem → adiada.
+    expect(await rodar(3)).toMatchObject({ enviados: 1, adiados: 1 });
+    expect(enviados).toEqual([
+      {
+        numero: "5511911110002",
+        texto:
+          "Olá, Ana! Tudo bem? 🥋 Vimos que a sua mensalidade de março de 2026 ainda está em aberto. " +
+          "Sabemos que a rotina às vezes aperta, e queremos que você continue treinando com a gente sem interrupções. " +
+          "Valor: R$ 150,00. Se for prático, a chave Pix é financeiro@academia.test. " +
+          "Se quiser combinar o pagamento ou tiver qualquer dúvida, é só responder esta mensagem. Um abraço!",
+      },
+    ]);
+    enviados = [];
+    // D+4: Carla recebe o 2º lembrete da 1ª cobrança; Ana já recebeu os dois.
+    expect(await rodar(4)).toMatchObject({ enviados: 1 });
+    expect(enviados.map((e) => e.numero)).toEqual(["5511911110004"]);
+    // Pedro pagou: só o 1º lembrete.
+    const dePedro = await db.query(
+      "SELECT l.tipo FROM lembretes_cobranca l JOIN financeiro f USING (payment_id) WHERE f.user_id=$1",
+      [pedro],
+    );
+    expect(dePedro.rows).toEqual([{ tipo: "vencimento" }]);
+    // Nenhum número recebeu em dias seguidos.
+    const dias = await db.query(
+      `SELECT destinatario, array_agg(DISTINCT dia_envio::text ORDER BY dia_envio::text) AS dias
+         FROM lembretes_cobranca GROUP BY destinatario`,
+    );
+    for (const { dias: ds } of dias.rows)
+      for (let i = 1; i < ds.length; i++)
+        expect(Date.parse(ds[i]) - Date.parse(ds[i - 1])).toBeGreaterThan(86_400_000);
+  });
+
+  it("retries confirmed API failures up to 3 times, never resends an uncertain one, and skips the unreachable", async () => {
+    const ana = await aluno({
+      nome: "Ana Souza",
+      email: "ana3@lembrete.test",
+      whatsapp: "5511911110005",
+    });
+    const incerta = await aluno({
+      nome: "Iara Reis",
+      email: "iara@lembrete.test",
+      whatsapp: "5511911110006",
+    });
+    const inativo = await aluno({
+      nome: "Ivo Neto",
+      email: "ivo@lembrete.test",
+      whatsapp: "5511911110007",
+    });
+    const semNumero = await aluno({ nome: "Sem Numero", email: "sem@lembrete.test" });
+    await mensalidade(ana, D);
+    const p = await mensalidade(incerta, D);
+    await mensalidade(inativo, D);
+    await mensalidade(semNumero, D);
+    await db.query("UPDATE users SET status='inativo' WHERE id=$1", [inativo]);
+    // Processo caiu depois de reservar: não se sabe se chegou → não reenvia.
+    await db.query(
+      `INSERT INTO lembretes_cobranca(payment_id, tipo, destinatario, dia_envio)
+       VALUES ($1, 'vencimento', '5511911110006', $2)`,
+      [p, D],
+    );
+
+    falhar = () => true;
+    expect(await rodar(0)).toMatchObject({ enviados: 0, falharam: 1, sem_whatsapp: 1 });
+    expect(await doAluno(ana)).toMatchObject({
+      status: "falhou",
+      tentativas: 1,
+      erro: "Evolution API respondeu 500: indisponível",
+    });
+    // Falha confirmada não conta como "recebeu": tenta de novo no dia seguinte.
+    expect(await rodar(1)).toMatchObject({ falharam: 1 });
+    falhar = () => false;
+    expect(await rodar(2)).toMatchObject({ enviados: 1 });
+    expect(enviados.map((e) => e.numero)).toEqual(["5511911110005"]);
+    expect(await doAluno(ana, "AND l.tipo = 'vencimento'")).toMatchObject({
+      status: "enviado",
+      tentativas: 3,
+      erro: null,
+    });
+    expect(await doAluno(incerta)).toMatchObject({ status: "enviando", tentativas: 1 });
+    expect(await doAluno(inativo)).toBeUndefined();
+
+    // 3 falhas confirmadas esgotam as tentativas de cada tipo:
+    // dias 10–12 = "vencimento", 13–15 = "apos_3_dias", 16 = nada mais.
+    const bruno = await aluno({
+      nome: "Bruno Melo",
+      email: "bruno@lembrete.test",
+      whatsapp: "5511911110008",
+    });
+    await mensalidade(bruno, dia(10));
+    falhar = (n) => n === "5511911110008";
+    for (const n of [10, 11, 12, 13, 14, 15])
+      expect(await rodar(n), `dia ${n}`).toMatchObject({ falharam: 1 });
+    expect(await rodar(16)).toMatchObject({ falharam: 0, enviados: 0 });
+    for (const tipo of ["vencimento", "apos_3_dias"])
+      expect(await doAluno(bruno, `AND l.tipo = '${tipo}'`)).toMatchObject({
+        status: "falhou",
+        tentativas: 3,
+      });
+  });
+
+  it("simulates without writing or sending, masking the phone", async () => {
+    const ana = await aluno({
+      nome: "Ana Souza",
+      email: "ana4@lembrete.test",
+      whatsapp: "5511911110009",
+    });
+    await mensalidade(ana, D);
+    const r = await rodar(0, true);
+    expect(r).toMatchObject({ simulacao: true, enviados: 0 });
+    expect(r.mensagens).toEqual([
+      { para: "55119****0009", tipo: "vencimento", texto: expect.stringContaining("Olá, Ana!") },
+    ]);
+    expect(enviados).toEqual([]);
+    expect((await db.query("SELECT 1 FROM lembretes_cobranca")).rowCount).toBe(0);
   });
 });
