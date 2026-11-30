@@ -4,12 +4,12 @@
  *   tipo sanguíneo → contato de emergência (ligar/WhatsApp) → saúde →
  *   dados para a ficha do hospital (nome, nascimento, CPF, endereço).
  *
- * Fonte: GET /alunos/:id/ficha (só staff ou o próprio aluno). Dado sensível
+ * Fonte: GET /alunos/:id/emergencia (recorte mínimo da ficha, só equipe). Dado sensível
  * (LGPD art. 11): aparece só aqui, no detalhe, nunca em listas.
  */
 import { useState, type ReactNode } from "react";
 import { Check, Copy, MessageCircle, Phone, Siren, TriangleAlert } from "lucide-react";
-import type { FichaAluno } from "../types/contract";
+import type { EmergenciaAluno } from "../types/contract";
 import { Loading, day, useResource } from "./ui";
 
 const PARENTESCO: Record<string, string> = {
@@ -73,10 +73,9 @@ const Vazio = ({ children = "Não informado" }: { children?: ReactNode }) => (
 );
 
 export function EmergencyView({ id }: { id: string }) {
-  const r = useResource<FichaAluno>(`/alunos/${id}/ficha`);
+  const r = useResource<EmergenciaAluno>(`/alunos/${id}/emergencia`);
   const [copiado, setCopiado] = useState(false);
-  const a = r.data;
-  const f = a?.ficha;
+  const f = r.data;
   const s = f?.saude;
   const e = f?.contato_emergencia;
   const resp = f?.responsavel;
@@ -85,9 +84,9 @@ export function EmergencyView({ id }: { id: string }) {
     ? [f.endereco, f.bairro, f.cidade, f.cep && `CEP ${cepTexto(f.cep)}`].filter(Boolean).join(", ")
     : "";
   async function copiarFicha() {
-    if (!a || !f) return;
+    if (!f) return;
     const linhas = [
-      `Nome: ${a.nome}`,
+      `Nome: ${f.nome}`,
       f.data_nascimento &&
         `Nascimento: ${day(f.data_nascimento)}${f.idade != null ? ` (${f.idade} anos)` : ""}`,
       f.cpf && `CPF: ${cpfTexto(f.cpf)}`,
@@ -119,7 +118,7 @@ export function EmergencyView({ id }: { id: string }) {
       </div>
       <div className="workspace-body grid gap-4">
         <Loading {...r} />
-        {a && f && (
+        {f && (
           <>
             {f.ficha_pendente && !e && (
               <p className="flex items-start gap-2 rounded-xl border border-primary/50 bg-primary-strong/10 p-3 text-sm text-text-main">
@@ -202,7 +201,7 @@ export function EmergencyView({ id }: { id: string }) {
             <Bloco titulo="Para a ficha do hospital">
               <dl className="grid gap-x-6 gap-y-0.5 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-y-3 [&>dt:not(:first-child)]:mt-2.5 sm:[&>dt:not(:first-child)]:mt-0">
                 <dt className="text-text-muted">Nome</dt>
-                <dd className="font-semibold text-text-main">{a.nome}</dd>
+                <dd className="font-semibold text-text-main">{f.nome}</dd>
                 <dt className="text-text-muted">Nascimento</dt>
                 <dd className="text-text-main tabular-nums">
                   {f.data_nascimento

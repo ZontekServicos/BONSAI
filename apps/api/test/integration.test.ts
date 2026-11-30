@@ -819,10 +819,48 @@ describe("student registration (phase 1) and professor role", () => {
       lesoes_cronicas: null,
       atualizado_por: professor,
     });
-    // dado sensível: outro aluno não vê; o próprio aluno e o staff veem
+    // ficha completa: só o gestor e o próprio aluno; professor e outro aluno não
     const path = `/alunos/${created.id}/ficha`;
     expect((await request("GET", path, undefined, studentToken)).statusCode).toBe(403);
+    expect((await request("GET", path, undefined, professorToken)).statusCode).toBe(403);
     expect((await request("GET", path)).statusCode).toBe(200);
+    // Card de Emergência: recorte mínimo para a equipe toda
+    const emPath = `/alunos/${created.id}/emergencia`;
+    for (const token of [professorToken, undefined]) {
+      const em = await request("GET", emPath, undefined, token);
+      expect(em.statusCode).toBe(200);
+      expect(Object.keys(em.json()).sort()).toEqual(
+        [
+          "id",
+          "nome",
+          "data_nascimento",
+          "idade",
+          "menor_de_idade",
+          "ficha_pendente",
+          "cpf",
+          "rg",
+          "endereco",
+          "bairro",
+          "cidade",
+          "cep",
+          "contato_emergencia",
+          "responsavel",
+          "saude",
+        ].sort(),
+      );
+      expect(em.json()).toMatchObject({
+        id: created.id,
+        cpf: body.pessoal.cpf,
+        saude: { tipo_sanguineo: "O+", lesoes_cronicas: null },
+      });
+      expect(Object.keys(em.json().saude).sort()).toEqual(
+        ["condicoes_medicas", "lesoes_cronicas", "medicacao_continua", "tipo_sanguineo"].sort(),
+      );
+      expect(em.body).not.toContain(created.email);
+      expect(em.body).not.toContain("termos");
+    }
+    expect((await request("GET", emPath, undefined, studentToken)).statusCode).toBe(403);
+    expect((await request("GET", `/alunos/${professor}/emergencia`)).statusCode).toBe(404);
     const own = (
       await request(
         "POST",
@@ -858,6 +896,17 @@ describe("student registration (phase 1) and professor role", () => {
       telefone_emergencia: "551133334444",
     });
     expect(f.contato_principal).toEqual({ whatsapp: "5511912345678", origem: "responsavel" });
+    // card de emergência do professor: responsável sem id nem e-mail
+    const em = (
+      await request("GET", `/alunos/${first.json().id}/emergencia`, undefined, professorToken)
+    ).json();
+    expect(em.menor_de_idade).toBe(true);
+    expect(em.responsavel).toEqual({
+      nome: "Maria Responsável",
+      parentesco: f.responsavel.parentesco,
+      whatsapp: "5511912345678",
+      telefone_emergencia: "551133334444",
+    });
 
     const sibling = await register(cadastro(minor, { responsavel: { id: f.responsavel.id } }));
     expect(sibling.statusCode).toBe(201);
