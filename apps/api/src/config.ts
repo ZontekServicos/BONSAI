@@ -41,8 +41,38 @@ const envSchema = z
       .max(77, "PIX_CHAVE: no máximo 77 caracteres")
       .refine((v) => !/[\r\n]/.test(v), "PIX_CHAVE: uma linha só")
       .optional(),
+    /**
+     * Lembretes automáticos de mensalidade por WhatsApp (job lembretes.js).
+     * Desligado por padrão: só envia com "true" e a Evolution API configurada.
+     */
+    LEMBRETES_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+    /** Evolution API (v2): URL base, chave (header apikey) e nome da instância. */
+    EVOLUTION_API_URL: z
+      .string()
+      .url()
+      .transform((v) => v.replace(/\/+$/, ""))
+      .optional(),
+    EVOLUTION_API_KEY: z.string().trim().min(1).optional(),
+    EVOLUTION_INSTANCE: z.string().trim().min(1).max(100).optional(),
   })
   .refine((v) => v.JWT_ACCESS_SECRET !== v.JWT_QR_SECRET, "JWT secrets must differ")
+  .refine(
+    (v) =>
+      !v.LEMBRETES_ENABLED || (v.EVOLUTION_API_URL && v.EVOLUTION_API_KEY && v.EVOLUTION_INSTANCE),
+    "LEMBRETES_ENABLED=true exige EVOLUTION_API_URL, EVOLUTION_API_KEY e EVOLUTION_INSTANCE",
+  )
+  .refine(
+    (v) =>
+      v.NODE_ENV !== "production" ||
+      !v.EVOLUTION_API_URL ||
+      v.EVOLUTION_API_URL.startsWith("https://") ||
+      // rede privada do Railway (não sai para a internet)
+      new URL(v.EVOLUTION_API_URL).hostname.endsWith(".railway.internal"),
+    "EVOLUTION_API_URL precisa de HTTPS em produção (a chave vai no header), exceto na rede privada *.railway.internal",
+  )
   .refine(
     (v) =>
       v.NODE_ENV !== "production" ||

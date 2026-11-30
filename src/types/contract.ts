@@ -301,6 +301,28 @@ export type FichaAluno = Aluno & {
   };
 };
 
+/** GET /alunos/:id/emergencia — recorte da ficha para o Card de Emergência (equipe). */
+export interface EmergenciaAluno {
+  id: UUID;
+  nome: string;
+  data_nascimento: ISODate | null;
+  idade: number | null;
+  menor_de_idade: boolean | null;
+  ficha_pendente: boolean;
+  cpf: string | null;
+  rg: string | null;
+  endereco: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  cep: string | null;
+  contato_emergencia: FichaAluno["ficha"]["contato_emergencia"];
+  responsavel: Pick<Responsavel, "nome" | "parentesco" | "whatsapp" | "telefone_emergencia"> | null;
+  saude: Pick<
+    HistoricoSaude,
+    "tipo_sanguineo" | "condicoes_medicas" | "lesoes_cronicas" | "medicacao_continua"
+  > | null;
+}
+
 /** Payload do JWT de acesso */
 export interface AccessTokenClaims {
   sub: UUID;

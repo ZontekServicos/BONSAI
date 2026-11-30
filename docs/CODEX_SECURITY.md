@@ -49,6 +49,8 @@ cs patch --scan ID_DO_SCAN --severity low --auth chatgpt --assess-patch-risk
 cs verify-fix --scan ID_DO_SCAN --severity low --auth chatgpt
 pnpm build
 # TEST_DATABASE_URL deve apontar para um banco descartável chamado bonsai_test.
+# Sem banco no ambiente: `bash scripts/setup-tests.sh` sobe um PostgreSQL
+# efêmero local (Docker ou binários do sistema), builda e roda a suíte.
 pnpm test
 pnpm audit --prod --audit-level=high
 ```

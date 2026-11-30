@@ -9,7 +9,7 @@ import {
   paginate,
   fail,
   found,
-  staffOrSelf,
+  selfOrAdmin,
   STAFF,
   type Context,
 } from "../http.js";
@@ -21,7 +21,7 @@ import {
   type CadastroAluno,
 } from "../../../../src/lib/cadastro.js";
 
-/** Ficha completa do aluno. Inclui dados sensíveis: só staff ou o próprio aluno. */
+/** Ficha completa do aluno. Inclui dados sensíveis: só gestor ou o próprio aluno. */
 export async function ficha(db: DB, id: string) {
   const base = await aluno(db, id);
   const row = await one(
@@ -56,6 +56,40 @@ export async function ficha(db: DB, id: string) {
   return { ...base, ficha: row };
 }
 
+/**
+ * Recorte da ficha para o Card de Emergência (equipe toda, inclusive professor):
+ * só o necessário numa crise e na ficha do hospital. Fica de fora o restante
+ * dos dados administrativos (termos, autorizações, e-mails, WhatsApp do aluno,
+ * gênero, situação financeira, histórico de artes marciais).
+ */
+export async function emergencia(db: DB, id: string) {
+  return found(
+    await one(
+      db,
+      `SELECT u.id, u.nome, p.data_nascimento,
+              date_part('year', age(fn_hoje_sp(), p.data_nascimento))::int AS idade,
+              (p.data_nascimento > (fn_hoje_sp() - interval '18 years')::date) AS menor_de_idade,
+              p.ficha_pendente, p.cpf, p.rg, p.endereco, p.bairro, p.cidade, p.cep,
+              CASE WHEN p.contato_emergencia_nome IS NULL THEN NULL ELSE json_build_object(
+                'nome', p.contato_emergencia_nome, 'parentesco', p.contato_emergencia_parentesco,
+                'telefone', p.contato_emergencia_telefone,
+                'telefone2', p.contato_emergencia_telefone2) END AS contato_emergencia,
+              CASE WHEN r.id IS NULL THEN NULL ELSE json_build_object(
+                'nome', r.nome, 'parentesco', r.parentesco, 'whatsapp', r.whatsapp,
+                'telefone_emergencia', r.telefone_emergencia) END AS responsavel,
+              CASE WHEN s.user_id IS NULL THEN NULL ELSE json_build_object(
+                'tipo_sanguineo', s.tipo_sanguineo, 'condicoes_medicas', s.condicoes_medicas,
+                'lesoes_cronicas', s.lesoes_cronicas,
+                'medicacao_continua', s.medicacao_continua) END AS saude
+         FROM users u
+         JOIN aluno_profile p ON p.user_id = u.id
+         LEFT JOIN responsaveis r ON r.id = p.responsavel_id
+         LEFT JOIN historico_saude s ON s.user_id = u.id
+        WHERE u.id = $1 AND u.role = 'aluno'`,
+      [id],
+    ),
+  );
+}
 
 /** Dados já validados de um cadastro completo (equipe ou convite). */
 export type DadosCadastro = Omit<CadastroAluno, "acesso" | "responsavel"> & {
@@ -189,10 +223,15 @@ export function cadastroRoutes(app: FastifyInstance, ctx: Context) {
     },
   );
 
+  // Ficha completa (dados administrativos e sensíveis): só gestor ou o próprio aluno.
   route(app, ctx, "GET", "/alunos/:id/ficha", { params }, async (r, _s, _b, _q, p) => {
-    staffOrSelf(r, p.id);
+    selfOrAdmin(r, p.id);
     return ficha(db, p.id);
   });
+  // Card de Emergência: recorte mínimo, para a equipe (gestor e professor).
+  route(app, ctx, "GET", "/alunos/:id/emergencia", { role: STAFF, params }, (_r, _s, _b, _q, p) =>
+    emergencia(db, p.id),
+  );
 
   // Busca de responsáveis para vincular irmãos ao mesmo responsável.
   route(
