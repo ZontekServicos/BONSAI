@@ -15,6 +15,14 @@ const envSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((v) => v === "true"),
+    /**
+     * Aplica as migrações pendentes antes de o servidor subir. Ligado por padrão:
+     * o deploy não depende do pre-deploy do Railway estar configurado.
+     */
+    MIGRATE_ON_START: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((v) => v === "true"),
     BILLING_ENABLED: z
       .enum(["true", "false"])
       .default("false")

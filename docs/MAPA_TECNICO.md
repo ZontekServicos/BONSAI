@@ -41,7 +41,7 @@ Railway "cron" (railway.cron.json) node apps/api/dist/jobs/diario.js · 0 6 * * 
 ```
 
 - Mesma origem: o front chama `/api/v1` (ou `VITE_API_URL`, se definido no build).
-- Pre-deploy (`railway.json`): `node apps/api/dist/migrate.js`.
+- Migrações: o `server.js` aplica as pendentes ao iniciar (`MIGRATE_ON_START`, padrão `true`); o pre-deploy (`railway.json`: `node apps/api/dist/migrate.js`) é reforço.
 - Desenvolvimento: Vite em `:8443` faz proxy de `/api` para `:3001` (`pnpm dev` + `pnpm dev:api`).
 
 ## 4. Mapa do repositório
@@ -284,7 +284,7 @@ Cada execução cria um schema aleatório dentro de `bonsai_test` e apaga só es
 | #   | Item                                                  | Situação                                                                                                                                                                                                                                                                                                    |
 | --- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Login em produção retornava 500 em todo `/api/*`      | Causa reproduzida: banco do Railway **sem migrações** (`42P01`, tabela `api_rate_limits` inexistente). Correção: rodar `node apps/api/dist/migrate.js` no serviço, depois `bootstrap-admin.js`. **Execução no Railway não confirmada.**                                                                     |
-| 2   | Pre-deploy não aplicou migrações                      | Investigar se o serviço usa `railway.json` e se a `DATABASE_URL` aponta para o Postgres correto                                                                                                                                                                                                             |
+| 2   | ~~Pre-deploy não aplicou migrações~~ **contornado (30/11)**| O servidor migra ao iniciar; falta confirmar no painel se o serviço web usa `railway.json` (pre-deploy e healthcheck)                                                                                                                                                                                       |
 | 3   | ~~`/health` faz só `SELECT 1`~~ **resolvido (28/11)** | `/health` confere as migrações (lista única em `apps/api/src/migrations.ts`) e responde 503 com as pendentes                                                                                                                                                                                                |
 | 4   | Codex Security                                        | Workflows desativados; Deep Scan completo pendente                                                                                                                                                                                                                                                          |
 | 5   | Documentos defasados                                  | `docs/CODEX_SECURITY.md` ainda descreve os workflows como ativos; `docs/ARQUITETURA.md` é o desenho inicial (o código é a referência)                                                                                                                                                                       |
