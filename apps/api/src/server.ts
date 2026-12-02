@@ -2,7 +2,21 @@ import { readConfig } from "./config.js";
 import { createDatabase } from "./db.js";
 import { buildApp } from "./app.js";
 import { migracoesPendentes } from "./migrations.js";
+import { migrate } from "./migrator.js";
 const config = readConfig();
+// Migra antes de abrir a porta (não depende do pre-deploy do Railway).
+// Cada migração é atômica: se uma falhar, o banco fica na versão anterior
+// íntegra. O servidor sobe mesmo assim, para não entrar em loop de restart
+// e derrubar o site; o /health responde 503 com as pendentes, o que reprova
+// o deploy quando o healthcheck está ativo (a versão anterior segue no ar).
+if (config.MIGRATE_ON_START) {
+  try {
+    const aplicadas = await migrate(config.DATABASE_URL);
+    console.info(JSON.stringify({ migracoes: "ok", aplicadas }));
+  } catch (e) {
+    console.error(JSON.stringify({ migracoes: "falhou", erro: (e as Error).message }));
+  }
+}
 const db = createDatabase(config);
 const app = await buildApp(config, db);
 // Aviso alto e claro no log do deploy; o /health também responde 503.
