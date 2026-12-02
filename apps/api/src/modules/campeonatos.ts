@@ -495,6 +495,15 @@ export function campeonatosRoutes(app: FastifyInstance, ctx: Context) {
           fail(404, "CATEGORIA_INDISPONIVEL", "Categoria não encontrada para o seu perfil.");
         if (!k.aberta)
           fail(409, "INSCRICOES_ENCERRADAS", "As inscrições deste campeonato encerraram.");
+        // Antes das vagas: quem já está inscrito ouve "já inscrito", não "lotada".
+        // (O índice uq_inscricao_viva continua sendo a garantia final.)
+        const ja = await one(
+          tx,
+          `SELECT 1 FROM inscricoes_campeonato
+            WHERE categoria_id = $1 AND user_id = $2 AND status <> 'cancelada'`,
+          [k.id, r.account.id],
+        );
+        if (ja) fail(409, "JA_INSCRITO", "Você já está inscrito nesta categoria.");
         if (k.vagas != null && k.inscritos >= k.vagas)
           fail(409, "CATEGORIA_LOTADA", "As vagas desta categoria acabaram.");
         return one(
