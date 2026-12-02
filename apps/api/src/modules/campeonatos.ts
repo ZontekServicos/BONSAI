@@ -108,6 +108,28 @@ const INSCRITOS = `(SELECT count(*)::int FROM inscricoes_campeonato i
                      WHERE i.categoria_id = k.id AND i.status <> 'cancelada')`;
 
 /**
+ * Trava categorias (FOR UPDATE, em ordem de id para não haver deadlock) e
+ * devolve quantas travou. Toda operação que conta inscrições para decidir
+ * (vagas, apagar) chama isto ANTES e conta num comando SEPARADO.
+ *
+ * Por quê: em READ COMMITTED cada comando enxerga o banco como estava quando
+ * COMEÇOU. Num único "SELECT ..., (SELECT count(...)) ... FOR UPDATE", quem
+ * espera o lock recebe a contagem de antes da espera: o Postgres relê só a
+ * linha travada, não a subconsulta. Dois alunos disputando a última vaga
+ * leriam 0 inscritos e os dois entrariam. Com o lock num comando e a contagem
+ * no seguinte, o segundo já vê a inscrição do primeiro.
+ *
+ * `where` é sempre um literal deste módulo (nunca entrada do cliente).
+ */
+async function travarCategorias(tx: DB, where: string, values: unknown[]): Promise<number> {
+  const { rowCount } = await tx.query(
+    `SELECT id FROM categorias_campeonato WHERE ${where} ORDER BY id FOR UPDATE`,
+    values,
+  );
+  return rowCount ?? 0;
+}
+
+/**
  * Predicado SQL de elegibilidade de um aluno para a categoria `k` do campeonato
  * `c`. Parâmetros a partir de $n: modalidade, faixa (cor), nível, gênero, nascimento.
  */
@@ -358,6 +380,9 @@ export function campeonatosRoutes(app: FastifyInstance, ctx: Context) {
     async (_r, reply, _b, _q, p) => {
       await db.transaction(async (tx) => {
         found(await one(tx, "SELECT 1 FROM campeonatos WHERE id = $1 FOR UPDATE", [p.id]));
+        // A inscrição trava a CATEGORIA (não o campeonato): travar só o
+        // campeonato não enfileiraria uma inscrição em andamento.
+        await travarCategorias(tx, "campeonato_id = $1", [p.id]);
         const vivas = await one(
           tx,
           `SELECT count(*)::int AS n FROM inscricoes_campeonato i
@@ -408,13 +433,16 @@ export function campeonatosRoutes(app: FastifyInstance, ctx: Context) {
     },
     async (_r, _s, b, _q, p) =>
       db.transaction(async (tx) => {
+        if (!(await travarCategorias(tx, "id = $1 AND campeonato_id = $2", [p.categoria_id, p.id])))
+          fail(404, "NAO_ENCONTRADO", "Registro não encontrado.");
+        // contagem DEPOIS do lock, em comando separado (ver travarCategorias)
         const atual = found(
           await one(
             tx,
             `SELECT k.*, c.modalidade, ${INSCRITOS} AS inscritos
                FROM categorias_campeonato k JOIN campeonatos c ON c.id = k.campeonato_id
-              WHERE k.id = $1 AND k.campeonato_id = $2 FOR UPDATE OF k`,
-            [p.categoria_id, p.id],
+              WHERE k.id = $1`,
+            [p.categoria_id],
           ),
         );
         const final = { ...atual, ...b };
@@ -447,13 +475,13 @@ export function campeonatosRoutes(app: FastifyInstance, ctx: Context) {
     { role: STAFF, params: catParams },
     async (_r, reply, _b, _q, p) => {
       await db.transaction(async (tx) => {
-        const k = found(
-          await one(
-            tx,
-            `SELECT k.id, ${INSCRITOS} AS inscritos FROM categorias_campeonato k
-              WHERE k.id = $1 AND k.campeonato_id = $2 FOR UPDATE`,
-            [p.categoria_id, p.id],
-          ),
+        if (!(await travarCategorias(tx, "id = $1 AND campeonato_id = $2", [p.categoria_id, p.id])))
+          fail(404, "NAO_ENCONTRADO", "Registro não encontrado.");
+        // contagem DEPOIS do lock, em comando separado (ver travarCategorias)
+        const k = await one(
+          tx,
+          `SELECT k.id, ${INSCRITOS} AS inscritos FROM categorias_campeonato k WHERE k.id = $1`,
+          [p.categoria_id],
         );
         if (k.inscritos)
           fail(
@@ -480,16 +508,22 @@ export function campeonatosRoutes(app: FastifyInstance, ctx: Context) {
       if (aluno.status === "inativo")
         fail(403, "ALUNO_INATIVO", "Matrícula inativa: fale com a academia para se inscrever.");
       const inscricao = await db.transaction(async (tx) => {
-        // Trava a categoria: duas inscrições simultâneas não estouram as vagas.
-        const k = await one(
-          tx,
-          `SELECT k.id, k.vagas, ${INSCRITOS} AS inscritos,
-                  fn_hoje_sp() <= coalesce(c.data_limite_inscricao, c.data_evento - 1) AS aberta,
-                  (${elegivel(2)}) AS elegivel
-             FROM categorias_campeonato k JOIN campeonatos c ON c.id = k.campeonato_id
-            WHERE k.id = $1 FOR UPDATE OF k`,
-          [b.categoria_id, ...aluno.params],
-        );
+        // 1º trava a categoria (fila única por categoria); 2º lê vagas,
+        // inscritos, prazo e elegibilidade num comando NOVO, que já enxerga a
+        // inscrição de quem estava na frente. Juntar os dois no mesmo SELECT
+        // ... FOR UPDATE estouraria as vagas (ver travarCategorias).
+        const travada = await travarCategorias(tx, "id = $1", [b.categoria_id]);
+        const k =
+          travada &&
+          (await one(
+            tx,
+            `SELECT k.id, k.vagas, ${INSCRITOS} AS inscritos,
+                    fn_hoje_sp() <= coalesce(c.data_limite_inscricao, c.data_evento - 1) AS aberta,
+                    (${elegivel(2)}) AS elegivel
+               FROM categorias_campeonato k JOIN campeonatos c ON c.id = k.campeonato_id
+              WHERE k.id = $1`,
+            [b.categoria_id, ...aluno.params],
+          ));
         // Categoria alheia responde como inexistente: não revela o que o aluno não pode ver.
         if (!k || !k.elegivel)
           fail(404, "CATEGORIA_INDISPONIVEL", "Categoria não encontrada para o seu perfil.");
