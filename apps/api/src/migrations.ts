@@ -19,6 +19,7 @@ export const MIGRACOES = [
   "migrations/0009_loja_catalogo.sql",
   "migrations/0010_turmas.sql",
   "migrations/0011_lembretes_cobranca.sql",
+  "migrations/0012_campeonatos.sql",
 ] as const;
 
 /**

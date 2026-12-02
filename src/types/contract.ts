@@ -593,3 +593,78 @@ export interface ResultadoChamada {
   /** Ainda com sessão aberta de outra turma (fazer check-out antes). */
   em_outra_turma: UUID[];
 }
+
+// ---------------------------------------------------------------------------
+// Campeonatos (0012)
+// ---------------------------------------------------------------------------
+export type InscricaoStatus = "pendente" | "confirmada" | "cancelada";
+
+export interface CategoriaCampeonato {
+  id: UUID;
+  nome: string;
+  /** Jiu-Jitsu: cor da faixa (src/lib/faixas.ts). null = qualquer faixa. */
+  faixa: string | null;
+  /** Outras modalidades. null = qualquer nível. */
+  nivel: NivelTecnico | null;
+  /** null = aberta a todos. */
+  genero: "masculino" | "feminino" | null;
+  /** Idade no ano do evento (regra IBJJF/CBJJ). null = sem limite. */
+  idade_minima: number | null;
+  idade_maxima: number | null;
+  /** Informativo: a pesagem é no dia do evento. */
+  peso_minimo: Decimal | null;
+  peso_maximo: Decimal | null;
+  /** null = sem limite. */
+  vagas: number | null;
+  /** Inscrições vivas (não canceladas). */
+  inscritos: number;
+}
+
+interface CampeonatoBase {
+  id: UUID;
+  nome: string;
+  modalidade: Modalidade;
+  data_evento: ISODate;
+  localizacao: string;
+  regras: string | null;
+  link_inscricao: string | null;
+  data_limite_inscricao: ISODate | null;
+  /** Hoje ≤ prazo (ou véspera do evento, sem prazo). */
+  inscricoes_abertas: boolean;
+}
+
+/** GET /campeonatos (equipe). */
+export interface Campeonato extends CampeonatoBase {
+  criado_por: UUID | null;
+  criado_por_nome: string | null;
+  total_categorias: number;
+  total_inscritos: number;
+  created_at: ISOTimestamp;
+  updated_at: ISOTimestamp;
+}
+
+export interface InscricaoCampeonato {
+  id: UUID;
+  categoria_id: UUID;
+  categoria_nome: string;
+  user_id: UUID;
+  aluno_nome: string;
+  faixa: string;
+  graduacao_nivel: number;
+  status: InscricaoStatus;
+  pago: boolean;
+  created_at: ISOTimestamp;
+}
+
+/** GET /campeonatos/:id (equipe). */
+export interface CampeonatoDetalhe extends Campeonato {
+  categorias: CategoriaCampeonato[];
+  inscricoes: InscricaoCampeonato[];
+}
+
+/** GET /campeonatos (aluno): só os eventos e categorias em que é elegível. */
+export interface CampeonatoAluno extends CampeonatoBase {
+  categorias: (CategoriaCampeonato & {
+    minha_inscricao: { id: UUID; status: InscricaoStatus; pago: boolean } | null;
+  })[];
+}
