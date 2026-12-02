@@ -113,6 +113,7 @@ beforeAll(async () => {
   await db.query(await readFile("database/migrations/0009_loja_catalogo.sql", "utf8"));
   await db.query(await readFile("database/migrations/0010_turmas.sql", "utf8"));
   await db.query(await readFile("database/migrations/0011_lembretes_cobranca.sql", "utf8"));
+  await db.query(await readFile("database/migrations/0012_campeonatos.sql", "utf8"));
   app = await buildApp(config, db, { logger: false, stream: false });
   await app.ready();
   passwordHash = await hashPassword(password);
@@ -3321,5 +3322,477 @@ describe("automatic billing reminders (lembretes job)", () => {
     ]);
     expect(enviados).toEqual([]);
     expect((await db.query("SELECT 1 FROM lembretes_cobranca")).rowCount).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Campeonatos (0012): elegibilidade filtrada no servidor e inscrição pelo app.
+// ---------------------------------------------------------------------------
+describe("championships (campeonatos, categorias e inscrições)", () => {
+  const login = async (email: string) =>
+    (await request("POST", "/auth/login", { email, password }, "")).json().access_token as string;
+  // Evento daqui a 40 dias; idades contadas no ANO do evento (regra IBJJF).
+  const evento = shift(todaySP(), 0, 40);
+  const anoEvento = Number(evento.slice(0, 4));
+  async function atleta(
+    email: string,
+    o: {
+      faixa?: string;
+      genero?: string | null;
+      nascido: number;
+      modalidade?: string;
+      nivel?: string;
+    },
+  ) {
+    const id = await user(email);
+    // responsável sempre vinculado: o banco exige para menor (trg_aluno_menor_exige_responsavel)
+    const resp = await one(
+      db,
+      `INSERT INTO responsaveis(nome, parentesco, whatsapp, telefone_emergencia)
+       VALUES ('Resp Campeonato', 'mae', '5511900003333', '5511900004444') RETURNING id`,
+    );
+    await db.query(
+      `UPDATE aluno_profile SET faixa = $2, genero = $3, data_nascimento = $4,
+              modalidade = $5, nivel = $6, responsavel_id = $7 WHERE user_id = $1`,
+      [
+        id,
+        o.faixa ?? "Faixa branca",
+        o.genero ?? null,
+        // dezembro: no ano do evento completa (anoEvento − nascido), mesmo antes do aniversário
+        `${o.nascido}-12-20`,
+        o.modalidade ?? "jiu_jitsu",
+        o.nivel ?? null,
+        resp.id,
+      ],
+    );
+    return { id, token: await login(email) };
+  }
+  const categoria = (nome: string, extra: Record<string, unknown> = {}) => ({ nome, ...extra });
+  let campId: string;
+  let cats: Record<string, string>;
+  let azul: { id: string; token: string };
+  let kid: { id: string; token: string };
+  let thai: { id: string; token: string };
+  let profToken: string;
+
+  // beforeEach: o beforeEach global faz TRUNCATE users CASCADE (leva campeonatos junto)
+  beforeEach(async () => {
+    await user("prof.camp@example.test", "professor");
+    profToken = await login("prof.camp@example.test");
+    azul = await atleta("camp.azul@example.test", {
+      faixa: "Faixa azul",
+      genero: "masculino",
+      nascido: anoEvento - 25,
+    });
+    kid = await atleta("camp.kid@example.test", {
+      faixa: "Cinza e branca",
+      genero: "feminino",
+      nascido: anoEvento - 10,
+    });
+    thai = await atleta("camp.thai@example.test", {
+      faixa: "-",
+      genero: "masculino",
+      nascido: anoEvento - 30,
+      modalidade: "muay_thai",
+      nivel: "iniciante",
+    });
+    // o professor cria o campeonato com categorias (gestão é da equipe toda)
+    const res = await request(
+      "POST",
+      "/campeonatos",
+      {
+        nome: "Copa Teste de Jiu-Jitsu",
+        data_evento: evento,
+        localizacao: "Ginásio Municipal",
+        regras: "Regras CBJJ.",
+        link_inscricao: "https://federacao.example.test/copa",
+        data_limite_inscricao: shift(evento, 0, -10),
+        categorias: [
+          categoria("Adulto Masculino Azul Leve", {
+            faixa: "azul",
+            genero: "masculino",
+            idade_minima: 18,
+            idade_maxima: 29,
+            peso_minimo: "70.00",
+            peso_maximo: "76.00",
+            vagas: 1,
+          }),
+          categoria("Absoluto Azul", { faixa: "azul", idade_minima: 18 }),
+          categoria("Adulto Roxa", { faixa: "roxa", idade_minima: 18 }),
+          categoria("Master Azul", { faixa: "azul", idade_minima: 30 }),
+          categoria("Infantil Cinza Feminino", {
+            faixa: "cinza",
+            genero: "feminino",
+            idade_minima: 10,
+            idade_maxima: 11,
+          }),
+          categoria("Festival Livre"),
+        ],
+      },
+      profToken,
+    );
+    expect(res.statusCode).toBe(201);
+    campId = res.json().id;
+    cats = Object.fromEntries(
+      res.json().categorias.map((c: { nome: string; id: string }) => [c.nome, c.id]),
+    );
+  });
+
+  const visiveis = async (token: string) =>
+    (await request("GET", "/campeonatos", undefined, token)).json() as {
+      id: string;
+      categorias: { nome: string; minha_inscricao: { status: string } | null }[];
+    }[];
+
+  const inscreverAzul = (nome: string) =>
+    request("POST", "/campeonatos/inscricoes", { categoria_id: cats[nome] }, azul.token);
+
+  it("shows each student only the events and categories they can enter (filtered in the database)", async () => {
+    const nomes = async (token: string) =>
+      (await visiveis(token)).find((c) => c.id === campId)?.categorias.map((k) => k.nome);
+    // azul, 25 anos no ano do evento, masculino: não vê roxa, master, infantil
+    expect(await nomes(azul.token)).toEqual([
+      "Absoluto Azul",
+      "Adulto Masculino Azul Leve",
+      "Festival Livre",
+    ]);
+    // "Cinza e branca" conta como cinza; 10 anos no ano do evento
+    expect(await nomes(kid.token)).toEqual(["Festival Livre", "Infantil Cinza Feminino"]);
+    // outra modalidade: o campeonato de Jiu-Jitsu nem aparece
+    expect(await nomes(thai.token)).toBeUndefined();
+    // o aluno não recebe dados administrativos do evento
+    const ev = (await visiveis(azul.token)).find((c) => c.id === campId)!;
+    expect(ev).not.toHaveProperty("total_inscritos");
+    expect(ev).not.toHaveProperty("criado_por");
+  });
+
+  it("lets staff see everything and keeps writes behind roles", async () => {
+    const lista = (await request("GET", "/campeonatos", undefined, profToken)).json();
+    expect(lista.find((c: { id: string }) => c.id === campId)).toMatchObject({
+      total_categorias: 6,
+      total_inscritos: 0,
+      inscricoes_abertas: true,
+    });
+    expect((await request("GET", `/campeonatos/${campId}`, undefined, azul.token)).statusCode).toBe(
+      403,
+    );
+    expect((await request("POST", "/campeonatos", { nome: "X" }, azul.token)).statusCode).toBe(403);
+    expect(
+      (await request("DELETE", `/campeonatos/${campId}`, undefined, profToken)).statusCode,
+    ).toBe(403);
+    // faixa só no Jiu-Jitsu; prazo depois do evento é recusado
+    expect(
+      (
+        await request("POST", "/campeonatos", {
+          nome: "Copa Thai",
+          modalidade: "muay_thai",
+          data_evento: evento,
+          localizacao: "Arena",
+          categorias: [{ nome: "Thai Azul", faixa: "azul" }],
+        })
+      ).json().error.code,
+    ).toBe("CATEGORIA_INVALIDA");
+    expect(
+      (
+        await request("POST", "/campeonatos", {
+          nome: "Copa Prazo",
+          data_evento: evento,
+          localizacao: "Arena",
+          data_limite_inscricao: shift(evento, 0, 1),
+        })
+      ).statusCode,
+    ).toBe(400);
+  });
+
+  it("enrolls only eligible students, respects seats and never enrolls twice", async () => {
+    const inscrever = (categoria_id: string, token: string) =>
+      request("POST", "/campeonatos/inscricoes", { categoria_id }, token);
+    // categoria em que não é elegível: responde como inexistente
+    const roxa = await inscrever(cats["Adulto Roxa"], azul.token);
+    expect(roxa.statusCode).toBe(404);
+    expect(roxa.json().error.code).toBe("CATEGORIA_INDISPONIVEL");
+    expect((await inscrever(cats["Infantil Cinza Feminino"], azul.token)).statusCode).toBe(404);
+
+    const ok = await inscrever(cats["Adulto Masculino Azul Leve"], azul.token);
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json()).toMatchObject({ status: "pendente", pago: false, user_id: azul.id });
+    const dup = await inscrever(cats["Adulto Masculino Azul Leve"], azul.token);
+    expect(dup.statusCode).toBe(409);
+    expect(dup.json().error.code).toBe("JA_INSCRITO");
+    // pode disputar mais de uma categoria (ex.: peso + absoluto)
+    expect((await inscrever(cats["Absoluto Azul"], azul.token)).statusCode).toBe(201);
+
+    // vaga única já ocupada: outro azul elegível encontra a categoria lotada
+    const outro = await atleta("camp.azul2@example.test", {
+      faixa: "Azul",
+      genero: "masculino",
+      nascido: anoEvento - 20,
+    });
+    const lotada = await inscrever(cats["Adulto Masculino Azul Leve"], outro.token);
+    expect(lotada.statusCode).toBe(409);
+    expect(lotada.json().error.code).toBe("CATEGORIA_LOTADA");
+    // a equipe não consegue reduzir as vagas abaixo dos inscritos (absoluto: 2)
+    expect((await inscrever(cats["Absoluto Azul"], outro.token)).statusCode).toBe(201);
+    const absoluto = `/campeonatos/${campId}/categorias/${cats["Absoluto Azul"]}`;
+    const abaixo = await request("PATCH", absoluto, { vagas: 1 });
+    expect(abaixo.statusCode).toBe(409);
+    expect(abaixo.json().error.code).toBe("VAGAS_ABAIXO_DOS_INSCRITOS");
+    expect((await request("PATCH", absoluto, { vagas: 2 }, profToken)).json()).toMatchObject({
+      vagas: 2,
+      nome: "Absoluto Azul",
+      // edição parcial não apaga o que não veio no corpo
+      faixa: "azul",
+      idade_minima: 18,
+    });
+
+    // inativo não se inscreve
+    await db.query("UPDATE users SET status = 'inativo' WHERE id = $1", [kid.id]);
+    try {
+      const inativo = await inscrever(cats["Infantil Cinza Feminino"], kid.token);
+      expect([401, 403]).toContain(inativo.statusCode);
+    } finally {
+      await db.query("UPDATE users SET status = 'ativo' WHERE id = $1", [kid.id]);
+    }
+
+    // a lista do aluno mostra a própria inscrição
+    const ev = (await visiveis(azul.token)).find((c) => c.id === campId)!;
+    expect(
+      ev.categorias.find((k) => k.nome === "Adulto Masculino Azul Leve")?.minha_inscricao,
+    ).toMatchObject({ status: "pendente" });
+  });
+
+  it("lets staff confirm and mark paid, and the student only cancel their own", async () => {
+    expect((await inscreverAzul("Adulto Masculino Azul Leve")).statusCode).toBe(201);
+    const det = (await request("GET", `/campeonatos/${campId}`, undefined, profToken)).json();
+    const insc = det.inscricoes.find(
+      (i: { categoria_nome: string }) => i.categoria_nome === "Adulto Masculino Azul Leve",
+    );
+    expect(insc).toMatchObject({
+      user_id: azul.id,
+      aluno_nome: "Pessoa Teste",
+      faixa: "Faixa azul",
+    });
+    const path = `/campeonatos/inscricoes/${insc.id}`;
+    // outro aluno não enxerga; o próprio não confirma nem marca pago
+    expect((await request("PATCH", path, { status: "cancelada" }, kid.token)).statusCode).toBe(404);
+    expect((await request("PATCH", path, { status: "confirmada" }, azul.token)).statusCode).toBe(
+      403,
+    );
+    expect((await request("PATCH", path, { pago: true }, azul.token)).statusCode).toBe(403);
+    expect(
+      (await request("PATCH", path, { status: "confirmada", pago: true }, profToken)).json(),
+    ).toMatchObject({ status: "confirmada", pago: true });
+    // o aluno cancela: libera a vaga para o próximo
+    expect((await request("PATCH", path, { status: "cancelada" }, azul.token)).json().status).toBe(
+      "cancelada",
+    );
+    expect((await request("PATCH", path, { status: "confirmada" }, profToken)).statusCode).toBe(
+      409,
+    );
+    // cancelada libera a vaga única para o próximo azul elegível
+    const outro = (
+      await atleta("camp.azul2@example.test", {
+        faixa: "Azul",
+        genero: "masculino",
+        nascido: anoEvento - 20,
+      })
+    ).token;
+    expect(
+      (
+        await request(
+          "POST",
+          "/campeonatos/inscricoes",
+          { categoria_id: cats["Adulto Masculino Azul Leve"] },
+          outro,
+        )
+      ).statusCode,
+    ).toBe(201);
+  });
+
+  it("closes enrollment after the deadline and refuses to delete events with live enrollments", async () => {
+    expect((await inscreverAzul("Absoluto Azul")).statusCode).toBe(201);
+    await db.query(
+      "UPDATE campeonatos SET data_limite_inscricao = fn_hoje_sp() - 1 WHERE id = $1",
+      [campId],
+    );
+    const fechado = await request(
+      "POST",
+      "/campeonatos/inscricoes",
+      { categoria_id: cats["Infantil Cinza Feminino"] },
+      kid.token,
+    );
+    expect(fechado.statusCode).toBe(409);
+    expect(fechado.json().error.code).toBe("INSCRICOES_ENCERRADAS");
+
+    // categoria / campeonato com inscrição viva não somem
+    const delCat = await request(
+      "DELETE",
+      `/campeonatos/${campId}/categorias/${cats["Absoluto Azul"]}`,
+    );
+    expect(delCat.json().error.code).toBe("CATEGORIA_COM_INSCRITOS");
+    expect((await request("DELETE", `/campeonatos/${campId}`)).json().error.code).toBe(
+      "CAMPEONATO_COM_INSCRITOS",
+    );
+    expect(
+      (await request("DELETE", `/campeonatos/${campId}/categorias/${cats["Adulto Roxa"]}`))
+        .statusCode,
+    ).toBe(204);
+    // trocar a modalidade com categorias cadastradas bagunçaria as regras
+    expect(
+      (await request("PATCH", `/campeonatos/${campId}`, { modalidade: "boxe" })).json().error.code,
+    ).toBe("MODALIDADE_COM_CATEGORIAS");
+
+    // cancelando tudo, o gestor apaga o evento (e as inscrições canceladas junto)
+    await db.query(
+      `UPDATE inscricoes_campeonato i SET status = 'cancelada' FROM categorias_campeonato k
+        WHERE k.id = i.categoria_id AND k.campeonato_id = $1`,
+      [campId],
+    );
+    expect((await request("DELETE", `/campeonatos/${campId}`)).statusCode).toBe(204);
+    expect((await request("GET", `/campeonatos/${campId}`)).statusCode).toBe(404);
+  });
+
+  it("hides past events from students but keeps them for staff", async () => {
+    const passado = await request("POST", "/campeonatos", {
+      nome: "Copa Passada",
+      data_evento: shift(todaySP(), 0, 5),
+      localizacao: "Arena",
+      categorias: [{ nome: "Livre" }],
+    });
+    const id = passado.json().id;
+    await db.query("UPDATE campeonatos SET data_evento = fn_hoje_sp() - 3 WHERE id = $1", [id]);
+    expect((await visiveis(azul.token)).some((c) => c.id === id)).toBe(false);
+    const staff = (await request("GET", "/campeonatos?periodo=passados")).json();
+    expect(staff.some((c: { id: string }) => c.id === id)).toBe(true);
+  });
+  // ---- Concorrência: a última vaga não pode ir para dois atletas ----
+  /** Conexão à parte que segura o lock da categoria: o "aluno na frente da fila". */
+  async function segurarCategoria(categoriaId: string) {
+    const c = new pg.Client({ connectionString: url.toString() });
+    await c.connect();
+    await c.query("BEGIN");
+    await c.query("SELECT id FROM categorias_campeonato WHERE id = $1 FOR UPDATE", [categoriaId]);
+    return c;
+  }
+  /** Espera até `n` transações estarem paradas aguardando lock no banco. */
+  async function esperarNaFila(n: number) {
+    for (let t = 0; t < 200; t++) {
+      const { n: parados } = await one(
+        db,
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      if (parados >= n) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error(`esperava ${n} transação(ões) aguardando lock`);
+  }
+  const vivasNaCategoria = async (categoriaId: string) =>
+    (
+      await one(
+        db,
+        `SELECT count(*)::int AS n FROM inscricoes_campeonato
+          WHERE categoria_id = $1 AND status <> 'cancelada'`,
+        [categoriaId],
+      )
+    ).n as number;
+
+  it("never gives the last seat to two students: waiters re-count after the lock", async () => {
+    const leve = cats["Adulto Masculino Azul Leve"]; // vagas: 1
+    const fila = await Promise.all(
+      [1, 2, 3].map((n) =>
+        atleta(`camp.fila${n}@example.test`, {
+          faixa: "Azul",
+          genero: "masculino",
+          nascido: anoEvento - 20,
+        }),
+      ),
+    );
+    const holder = await segurarCategoria(leve);
+    let respostas: Awaited<ReturnType<typeof request>>[];
+    try {
+      // três pedidos entram enquanto a categoria está travada e ficam na fila
+      const pedidos = fila.map((a) =>
+        request("POST", "/campeonatos/inscricoes", { categoria_id: leve }, a.token),
+      );
+      await esperarNaFila(fila.length);
+      // quem está na frente pega a vaga única e libera
+      await holder.query(
+        "INSERT INTO inscricoes_campeonato (categoria_id, user_id) VALUES ($1, $2)",
+        [leve, azul.id],
+      );
+      await holder.query("COMMIT");
+      respostas = await Promise.all(pedidos);
+    } finally {
+      await holder.end();
+    }
+    // nenhum dos que esperavam pode usar a contagem de antes da espera
+    for (const res of respostas) expect(res.json().error?.code, res.body).toBe("CATEGORIA_LOTADA");
+    expect(await vivasNaCategoria(leve)).toBe(1);
+  });
+
+  it("fills a category exactly to its seats under a burst of simultaneous enrollments", async () => {
+    const nova = await request("POST", `/campeonatos/${campId}/categorias`, {
+      nome: "Desafio Azul",
+      faixa: "azul",
+      vagas: 2,
+    });
+    const id = nova.json().id;
+    const atletas = await Promise.all(
+      [1, 2, 3, 4, 5, 6].map((n) =>
+        atleta(`camp.rajada${n}@example.test`, {
+          faixa: "Faixa azul",
+          genero: n % 2 ? "masculino" : "feminino",
+          nascido: anoEvento - 22,
+        }),
+      ),
+    );
+    const respostas = await Promise.all(
+      atletas.map((a) => request("POST", "/campeonatos/inscricoes", { categoria_id: id }, a.token)),
+    );
+    const codigos = respostas.map((r) => r.statusCode).sort();
+    expect(codigos).toEqual([201, 201, 409, 409, 409, 409]);
+    expect(respostas.filter((r) => r.statusCode === 409).map((r) => r.json().error.code)).toEqual(
+      Array(4).fill("CATEGORIA_LOTADA"),
+    );
+    expect(await vivasNaCategoria(id)).toBe(2);
+  });
+
+  it("does not delete an event or category while an enrollment is being committed", async () => {
+    const leve = cats["Adulto Masculino Azul Leve"];
+    for (const alvo of ["categoria", "campeonato"] as const) {
+      // cada rodada começa sem inscrição viva: a única entra DURANTE a espera
+      await db.query(
+        "UPDATE inscricoes_campeonato SET status = 'cancelada' WHERE categoria_id = $1",
+        [leve],
+      );
+      const holder = await segurarCategoria(leve);
+      let res: Awaited<ReturnType<typeof request>>;
+      try {
+        const apagar = request(
+          "DELETE",
+          alvo === "categoria"
+            ? `/campeonatos/${campId}/categorias/${leve}`
+            : `/campeonatos/${campId}`,
+        );
+        // o DELETE precisa estar na fila da categoria (antes, o de campeonato
+        // travava só o evento e passava direto)
+        await esperarNaFila(1);
+        await holder.query(
+          "INSERT INTO inscricoes_campeonato (categoria_id, user_id) VALUES ($1, $2)",
+          [leve, azul.id],
+        );
+        await holder.query("COMMIT");
+        res = await apagar;
+      } finally {
+        await holder.end();
+      }
+      expect(res.statusCode, alvo).toBe(409);
+      expect(res.json().error.code, alvo).toBe(
+        alvo === "categoria" ? "CATEGORIA_COM_INSCRITOS" : "CAMPEONATO_COM_INSCRITOS",
+      );
+      // a inscrição que entrou durante a espera continua lá
+      expect(await vivasNaCategoria(leve), alvo).toBe(1);
+    }
   });
 });

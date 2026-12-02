@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Store as StoreIcon,
   UsersRound,
+  Trophy,
 } from "lucide-react";
 import { DEMO_ACCOUNTS, type DemoProfile } from "./lib/demo-accounts";
 
@@ -36,6 +37,7 @@ import { PainelMensalidades } from "./components/PainelMensalidades";
 import { Member } from "./components/Member";
 import { Loja } from "./components/Loja";
 import { Turmas } from "./components/Turmas";
+import { Campeonatos } from "./components/Campeonatos";
 import { AvisoCookies, LinksLegais, rotaLegal } from "./components/Consentimento";
 
 // Termos, Privacidade e Segurança: páginas públicas, carregadas só quando abertas.
@@ -319,6 +321,7 @@ type View =
   | "students"
   | "presence"
   | "turmas"
+  | "campeonatos"
   | "finance"
   | "store"
   | "cash"
@@ -329,6 +332,7 @@ const items = [
   { id: "students", label: "Alunos", icon: Users },
   { id: "presence", label: "Presença", icon: ClipboardCheck },
   { id: "turmas", label: "Turmas", icon: UsersRound },
+  { id: "campeonatos", label: "Campeonatos", icon: Trophy },
   { id: "finance", label: "Mensalidades", icon: Wallet },
   { id: "store", label: "Loja e estoque", icon: ShoppingBag },
   { id: "cash", label: "Fluxo de caixa", icon: Wallet },
@@ -336,9 +340,19 @@ const items = [
 ] as const;
 /** Telas por papel; a primeira é a inicial. A API aplica o mesmo RBAC. */
 const VIEWS: Record<UserRole, View[]> = {
-  admin: ["dashboard", "students", "presence", "turmas", "finance", "store", "cash", "password"],
-  professor: ["students", "presence", "finance", "password"],
-  aluno: ["dashboard", "loja", "password"],
+  admin: [
+    "dashboard",
+    "students",
+    "presence",
+    "turmas",
+    "campeonatos",
+    "finance",
+    "store",
+    "cash",
+    "password",
+  ],
+  professor: ["students", "presence", "campeonatos", "finance", "password"],
+  aluno: ["dashboard", "loja", "campeonatos", "password"],
 };
 const ROLE_LABEL: Record<UserRole, string> = {
   admin: "Administrador",
@@ -523,7 +537,11 @@ function Painel() {
                   <p>
                     {current === "loja"
                       ? "Equipamentos e produtos da academia. Pedido direto pelo WhatsApp."
-                      : SUBTITLE[user.role]}
+                      : current === "campeonatos"
+                        ? user.role === "aluno"
+                          ? "Competições abertas para a sua faixa e idade."
+                          : "Eventos, categorias e inscrições dos alunos."
+                        : SUBTITLE[user.role]}
                   </p>
                 </div>
               </>
@@ -548,6 +566,8 @@ function Painel() {
           </Card>
         ) : current === "loja" ? (
           <Loja />
+        ) : current === "campeonatos" ? (
+          <Campeonatos role={user.role} />
         ) : user.role === "aluno" ? (
           <Member />
         ) : (

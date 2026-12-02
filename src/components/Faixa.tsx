@@ -8,31 +8,8 @@
  * Cores: tokens --color-faixa-* em index.css (adulto sóbrio, infantil saturado).
  */
 
-type Cor =
-  | "branca"
-  | "cinza"
-  | "amarela"
-  | "laranja"
-  | "verde"
-  | "azul"
-  | "roxa"
-  | "marrom"
-  | "preta"
-  | "vermelha";
+import { coresDaFaixa, type CorFaixa as Cor } from "../lib/faixas";
 
-// Radical (sem acento) → cor. "coral" é tratada à parte (vermelha + preta).
-const RADICAIS: [string, Cor][] = [
-  ["branc", "branca"],
-  ["cinz", "cinza"],
-  ["amarel", "amarela"],
-  ["laranj", "laranja"],
-  ["verde", "verde"],
-  ["azul", "azul"],
-  ["rox", "roxa"],
-  ["marrom", "marrom"],
-  ["pret", "preta"],
-  ["vermelh", "vermelha"],
-];
 const INFANTIS = new Set<Cor>(["cinza", "amarela", "laranja", "verde"]);
 /** Mais que isso não cabe na ponteira; a legenda mostra o número real. */
 const MAX_GRAUS_DESENHADOS = 6;
@@ -64,17 +41,7 @@ export type DesenhoFaixa = {
 };
 
 export function desenhoFaixa(texto: string): DesenhoFaixa | null {
-  const t = texto
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-  const achadas = RADICAIS.flatMap(([r, cor]) => {
-    const i = t.indexOf(r);
-    return i < 0 ? [] : [{ i, cor }];
-  })
-    .sort((a, b) => a.i - b.i)
-    .map((a) => a.cor);
-  const coral = t.includes("coral") || (achadas[0] === "vermelha" && achadas[1] === "preta");
+  const { cores: achadas, coral } = coresDaFaixa(texto);
   if (coral)
     return {
       fundo: CORAL,
