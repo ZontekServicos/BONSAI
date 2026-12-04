@@ -301,7 +301,10 @@ export function Dashboard({ tick }: { tick: number }) {
               ["Receita do mês", brl(r.data.receita_mes)],
               ["Saldo de hoje", brl(r.data.saldo_hoje)],
             ].map(([label, v]) => (
-              <section className="metric" key={label}>
+              <section
+                className={`metric ${label === "Inadimplentes" && Number(v) > 0 ? "alert" : ""}`}
+                key={label}
+              >
                 <span>{label}</span>
                 <strong>{v}</strong>
               </section>

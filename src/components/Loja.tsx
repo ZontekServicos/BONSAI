@@ -215,7 +215,7 @@ function Detalhes({ produto, onClose }: { produto: ProdutoLoja; onClose: () => v
             type="button"
             onClick={() => void solicitar()}
             disabled={enviando || esgotado}
-            className="mt-auto inline-flex h-13 items-center justify-center gap-2 rounded-full bg-primary-strong px-6 text-base font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary disabled:cursor-not-allowed"
+            className="mt-auto inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition focus-visible:outline-primary disabled:cursor-not-allowed"
           >
             {enviando ? (
               <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />

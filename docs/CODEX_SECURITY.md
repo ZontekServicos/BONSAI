@@ -47,11 +47,10 @@ cs scans show ID_DO_SCAN
 cs scans logs ID_DO_SCAN
 cs patch --scan ID_DO_SCAN --severity low --auth chatgpt --assess-patch-risk
 cs verify-fix --scan ID_DO_SCAN --severity low --auth chatgpt
-pnpm build
-# TEST_DATABASE_URL deve apontar para um banco descartável chamado bonsai_test.
-# Sem banco no ambiente: `bash scripts/setup-tests.sh` sobe um PostgreSQL
-# efêmero local (Docker ou binários do sistema), builda e roda a suíte.
-pnpm test
+# 1º passo, SEMPRE: sobe o PostgreSQL descartável (bonsai_test), builda e
+# roda a suíte. Sem isso, `pnpm test` falha por falta de TEST_DATABASE_URL.
+bash scripts/setup-tests.sh
+# Para repetir só os testes depois: eval "$(bash scripts/setup-tests.sh --so-banco | grep '^export ')" && pnpm test
 pnpm audit --prod --audit-level=high
 ```
 

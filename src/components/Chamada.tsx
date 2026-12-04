@@ -255,7 +255,7 @@ export function Chamada({
             type="button"
             onClick={() => void registrar()}
             disabled={!marcados.length || enviando}
-            className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary-strong px-6 text-sm font-bold text-text-main transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl btn-cta px-6 text-sm font-bold text-text-main transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {enviando ? (
               <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />

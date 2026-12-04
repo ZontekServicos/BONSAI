@@ -1,4 +1,12 @@
-import { useEffect, useState, type ReactNode, type FormEvent } from "react";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from "react";
 import { api, errorMessage } from "../lib/api";
 import {
   MODALIDADES,
@@ -80,11 +88,12 @@ export function Notice({ error }: { error: string }) {
     </p>
   ) : null;
 }
+/** Badge branco = em dia; vermelho = exige ação (pendência financeira). */
+const EM_DIA = new Set(["ativo", "pago", "utilizado"]);
+const ALERTA = new Set(["pendente", "atrasado", "inadimplente"]);
 export function Status({ value }: { value: string }) {
   return (
-    <span
-      className={`status ${value === "ativo" || value === "pago" || value === "utilizado" ? "active" : ""}`}
-    >
+    <span className={`status ${EM_DIA.has(value) ? "active" : ALERTA.has(value) ? "alert" : ""}`}>
       {labels[value] ?? value}
     </span>
   );
@@ -108,6 +117,19 @@ export function Card({
     </section>
   );
 }
+/** Dá a cada <td> o nome da coluna (data-label). No celular a tabela vira
+ * cartões empilhados e o CSS mostra esse nome ao lado do valor. */
+function rotularCelulas(rows: ReactNode, headers: string[]): ReactNode {
+  return Children.map(rows, (row) => {
+    if (!isValidElement<{ children?: ReactNode }>(row) || row.type !== "tr") return row;
+    const cells = Children.toArray(row.props.children).map((cell, i) =>
+      isValidElement<{ "data-label"?: string }>(cell) && cell.type === "td"
+        ? cloneElement(cell, { "data-label": headers[i] })
+        : cell,
+    );
+    return cloneElement(row, undefined, cells);
+  });
+}
 export function Table({
   headers,
   children,
@@ -127,7 +149,7 @@ export function Table({
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody>{rotularCelulas(children, headers)}</tbody>
       </table>
       {empty && <div className="empty">Nenhum registro encontrado.</div>}
     </div>

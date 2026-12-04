@@ -14,7 +14,11 @@ import { daily } from "../src/jobs/service.js";
 
 // The suite creates and removes only its own random schema in a dedicated test DB.
 const testURL = process.env.TEST_DATABASE_URL;
-if (!testURL) throw new Error("Set TEST_DATABASE_URL to a PostgreSQL database named bonsai_test.");
+if (!testURL)
+  throw new Error(
+    "Set TEST_DATABASE_URL to a PostgreSQL database named bonsai_test. " +
+      "Sem banco no ambiente? Rode antes: bash scripts/setup-tests.sh",
+  );
 const url = new URL(testURL);
 if (url.pathname !== "/bonsai_test") throw new Error("Tests require database bonsai_test.");
 const schema = `bonsai_test_${randomUUID().replaceAll("-", "")}`;

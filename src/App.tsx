@@ -52,9 +52,9 @@ const CadastroPorConvite = lazy(() =>
 // celular (o 100vh do iOS inclui a área sob a barra do navegador e "estoura" a tela).
 const fullHeight = "min-h-screen supports-[height:100svh]:min-h-svh";
 const fieldBox =
-  "flex h-14 short:h-12 items-center gap-3 rounded-2xl border border-border-strong bg-surface/85 px-4 backdrop-blur-sm text-text-muted transition " +
-  "hover:border-text-muted focus-within:border-primary focus-within:bg-surface-raised focus-within:text-text-main " +
-  "focus-within:ring-4 focus-within:ring-primary/25 has-[input:disabled]:opacity-60";
+  "flex h-14 short:h-12 items-center gap-3 rounded-xl border border-accent/35 bg-background/70 px-4 backdrop-blur-sm text-text-muted transition duration-200 " +
+  "hover:border-accent/60 focus-within:border-primary focus-within:bg-surface focus-within:text-text-main " +
+  "focus-within:ring-4 focus-within:ring-primary/20 has-[input:disabled]:opacity-60";
 const fieldInput =
   "h-full min-w-0 flex-1 bg-transparent text-base text-text-main placeholder:text-text-muted focus-visible:outline-none";
 
@@ -148,7 +148,7 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
               </p>
               {/* Tamanho pela largura do container (cqi): cabe em 1 linha com a fonte da marca;
                 se ela não carregar, quebra de forma equilibrada em vez de transbordar. */}
-              <h1 className="mt-2 -skew-x-6 font-display text-[clamp(2.1rem,12.5cqi,3.75rem)] leading-[0.9] font-black tracking-tight text-balance uppercase italic [text-shadow:0_3px_0_color-mix(in_srgb,var(--color-secondary)_70%,transparent)]">
+              <h1 className="mt-2 max-w-[calc(100%-0.5rem)] -skew-x-6 font-display text-[clamp(1.9rem,12cqi,3.75rem)] break-words leading-[0.9] font-black tracking-tight text-balance uppercase italic [text-shadow:0_3px_0_color-mix(in_srgb,var(--color-secondary)_70%,transparent)]">
                 Acesse sua conta
               </h1>
               <span
@@ -162,7 +162,7 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
 
             <form
               ref={formRef}
-              className="mt-8 grid gap-5 short:mt-5 short:gap-3.5"
+              className="mt-8 grid grid-cols-1 gap-5 short:mt-5 short:gap-3.5"
               onSubmit={submit}
             >
               <label className="block">
@@ -237,7 +237,7 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
               <button
                 type="submit"
                 disabled={busy}
-                className="group mt-1 inline-flex h-14 w-full short:h-12 items-center justify-center gap-2 rounded-full bg-primary-strong text-lg font-bold text-text-main shadow-[0_12px_32px_-10px_color-mix(in_srgb,var(--color-primary)_45%,transparent)] ring-1 ring-accent/10 ring-inset transition hover:brightness-110 active:scale-[0.99] focus-visible:outline-primary"
+                className="group mt-1 inline-flex h-14 w-full short:h-12 items-center justify-center gap-2 rounded-xl btn-cta text-lg font-extrabold tracking-wide text-text-main focus-visible:outline-primary"
               >
                 {busy ? (
                   <>

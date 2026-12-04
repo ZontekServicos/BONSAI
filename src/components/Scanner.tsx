@@ -75,7 +75,7 @@ export function BotaoScanner({ onCheckIn }: { onCheckIn?: (r: CheckInResultado) 
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-primary-strong px-6 text-base font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary sm:w-auto"
+        className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition focus-visible:outline-primary sm:w-auto"
       >
         <ScanLine size={22} aria-hidden="true" /> Escanear carteirinha
       </button>
