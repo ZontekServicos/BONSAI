@@ -242,6 +242,17 @@ export interface GraduacaoHistorico {
 
 export type Aluno = User & { role: "aluno"; perfil: AlunoProfile };
 
+/** Sinal financeiro da galeria de alunos: só a cor, nunca valores ou datas. */
+export type SituacaoElenco = "em_dia" | "vencendo" | "inadimplente";
+/** GET /alunos?elenco=1 (equipe): o aluno da lista com os sinais da galeria. */
+export type AlunoElenco = Aluno & {
+  financeiro: SituacaoElenco;
+  /** % dos dias com treino na academia (últimos 30 dias) em que o aluno treinou. */
+  frequencia_30d: number | null;
+  /** Só para o gestor e só quando inadimplente: mensalidade a cobrar. */
+  cobranca_payment_id: string | null;
+};
+
 /** Responsável legal/financeiro (obrigatório para menores de 18 anos). */
 export interface Responsavel {
   id: UUID;

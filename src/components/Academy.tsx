@@ -36,6 +36,57 @@ import {
   graduacaoTexto,
   type Field,
 } from "./ui";
+import { LayoutGrid, List } from "lucide-react";
+import { GaleriaAlunos } from "./ElencoAlunos";
+import type { AlunoElenco } from "../types/contract";
+
+type VisaoAlunos = "cards" | "lista";
+const CHAVE_VISAO = "bonsai:alunos-visao";
+/** Preferência só deste navegador; sem storage (aba anônima), abre em cards. */
+const visaoSalva = (): VisaoAlunos => {
+  try {
+    return localStorage.getItem(CHAVE_VISAO) === "lista" ? "lista" : "cards";
+  } catch {
+    return "cards";
+  }
+};
+
+function AlternarVisao({
+  visao,
+  onChange,
+}: {
+  visao: VisaoAlunos;
+  onChange: (v: VisaoAlunos) => void;
+}) {
+  const opcoes = [
+    { v: "cards", rotulo: "Cards", Icone: LayoutGrid },
+    { v: "lista", rotulo: "Lista", Icone: List },
+  ] as const;
+  return (
+    <div
+      role="group"
+      aria-label="Visualização"
+      className="inline-flex shrink-0 rounded-xl border border-border bg-background p-1"
+    >
+      {opcoes.map(({ v, rotulo, Icone }) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={visao === v}
+          onClick={() => onChange(v)}
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+            visao === v
+              ? "bg-surface-raised text-text-main shadow-[inset_0_-2px_0_var(--color-primary)]"
+              : "text-text-muted hover:text-text-main"
+          }`}
+        >
+          <Icone size={15} aria-hidden="true" />
+          {rotulo}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Jiu-Jitsu: faixa + grau. Boxe, Muay Thai e MMA: nível técnico. */
 function camposGraduacao(modalidade: Modalidade, atual?: AlunoProfile): Field[] {
@@ -384,8 +435,17 @@ export function Students({ canManage = true }: { canManage?: boolean }) {
     }, 250);
     return () => clearTimeout(t);
   }, [q]);
-  const r = useResource<Paginated<Aluno>>(
-    `/alunos?page=${page}${search ? `&q=${encodeURIComponent(search)}` : ""}`,
+  const [visao, setVisao] = useState<VisaoAlunos>(visaoSalva);
+  function trocarVisao(v: VisaoAlunos) {
+    setVisao(v);
+    try {
+      localStorage.setItem(CHAVE_VISAO, v);
+    } catch {
+      /* sem storage: vale só nesta visita */
+    }
+  }
+  const r = useResource<Paginated<AlunoElenco>>(
+    `/alunos?page=${page}&elenco=1${search ? `&q=${encodeURIComponent(search)}` : ""}`,
   );
   if (selected)
     return (
@@ -415,38 +475,46 @@ export function Students({ canManage = true }: { canManage?: boolean }) {
           </div>
         }
       >
-        <label className="search">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar nome ou e-mail"
-            aria-label="Buscar aluno"
-          />
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="search">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar nome ou e-mail"
+              aria-label="Buscar aluno"
+            />
+          </label>
+          <AlternarVisao visao={visao} onChange={trocarVisao} />
+        </div>
         <Loading {...r} />
-        <Table
-          headers={["Aluno", "Modalidade", "Graduação", "Status", "Perfil"]}
-          empty={r.data?.data.length === 0}
-        >
-          {r.data?.data.map((a) => (
-            <tr key={a.id}>
-              <td>
-                <strong>{a.nome}</strong>
-                <small className="cell-note">{a.email}</small>
-              </td>
-              <td>{labels[a.perfil.modalidade]}</td>
-              <td>{graduacaoTexto(a.perfil)}</td>
-              <td>
-                <Status value={a.status} />
-              </td>
-              <td>
-                <button className="secondary" onClick={() => setSelected(a.id)}>
-                  Abrir
-                </button>
-              </td>
-            </tr>
-          ))}
-        </Table>
+        {visao === "cards" && r.data && (
+          <GaleriaAlunos alunos={r.data.data} podeCobrar={canManage} onFicha={setSelected} />
+        )}
+        {visao === "lista" && (
+          <Table
+            headers={["Aluno", "Modalidade", "Graduação", "Status", "Perfil"]}
+            empty={r.data?.data.length === 0}
+          >
+            {r.data?.data.map((a) => (
+              <tr key={a.id}>
+                <td>
+                  <strong>{a.nome}</strong>
+                  <small className="cell-note">{a.email}</small>
+                </td>
+                <td>{labels[a.perfil.modalidade]}</td>
+                <td>{graduacaoTexto(a.perfil)}</td>
+                <td>
+                  <Status value={a.status} />
+                </td>
+                <td>
+                  <button className="secondary" onClick={() => setSelected(a.id)}>
+                    Abrir
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
         <Pager page={page} total={r.data?.total ?? 0} onPage={setPage} />
       </Card>
       {inviting && <Convites onClose={() => setInviting(false)} />}

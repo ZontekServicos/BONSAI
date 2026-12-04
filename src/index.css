@@ -27,6 +27,7 @@
   --color-border: #2b2b2b; /* divisórias decorativas: discretas de propósito */
   --color-border-strong: #6b6b6b; /* contorno de controles: 3,3:1 na surface ✓ (WCAG 1.4.11) */
   --color-success: #f5f5f5; /* "em dia"/confirmado: branco, a identidade é só preto, vermelho e branco */
+  --color-warning: #facc15; /* "vencendo em breve" na galeria de alunos: 11,6:1 na surface */
 
   /* Faixas de Jiu-Jitsu (carteirinha). Contraste da cor contra a surface
      (#1a1a1a, WCAG 1.4.11 pede 3:1); toda faixa ainda tem contorno
