@@ -84,7 +84,11 @@ const inicial = (professor: string) => ({
     artes: "" as SimNao,
     artes_marciais_anteriores: "",
   },
-  termos: { aceito: false, autoriza_uso_imagem: "" as SimNao, autoriza_grupo_whatsapp: "" as SimNao },
+  termos: {
+    aceito: false,
+    autoriza_uso_imagem: "" as SimNao,
+    autoriza_grupo_whatsapp: "" as SimNao,
+  },
 });
 type Ficha = ReturnType<typeof inicial>;
 type Grupo = keyof Ficha;
@@ -306,7 +310,7 @@ function Aviso({
         <p className="mx-auto mt-3 max-w-md text-base text-text-muted">{texto}</p>
         <a
           href="/"
-          className="mt-8 inline-flex h-12 items-center justify-center rounded-full bg-primary-strong px-8 font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary"
+          className="mt-8 inline-flex h-12 items-center justify-center rounded-xl btn-cta px-8 font-bold text-text-main transition focus-visible:outline-primary"
         >
           Ir para o login
         </a>
@@ -416,10 +420,7 @@ function Stepper({
   const nascimentoOk = /^\d{4}-\d{2}-\d{2}$/.test(f.pessoal.data_nascimento);
   const menor = nascimentoOk && menorDeIdade(f.pessoal.data_nascimento);
   // Trava de menor: a etapa do responsável só existe (e é obrigatória) se < 18.
-  const etapas = useMemo(
-    () => ETAPAS.filter((e) => e.grupo !== "responsavel" || menor),
-    [menor],
-  );
+  const etapas = useMemo(() => ETAPAS.filter((e) => e.grupo !== "responsavel" || menor), [menor]);
   const atual = etapas[Math.min(passo, etapas.length - 1)];
   const ultimo = passo >= etapas.length - 1;
 
@@ -473,7 +474,9 @@ function Stepper({
     } catch (e) {
       if (e instanceof HttpError && e.status === 410) return onRecusado(e.message);
       if (e instanceof HttpError && e.code === "CPF_JA_CADASTRADO")
-        return mostrarErros([{ path: ["pessoal", "cpf"], message: "CPF já cadastrado na academia." }]);
+        return mostrarErros([
+          { path: ["pessoal", "cpf"], message: "CPF já cadastrado na academia." },
+        ]);
       if (e instanceof HttpError && Array.isArray(e.details))
         return mostrarErros(e.details as { path: PropertyKey[]; message: string }[]);
       setFalha(errorMessage(e));
@@ -492,7 +495,9 @@ function Stepper({
   }
 
   const jj = f.treino.modalidade === MODALIDADE_COM_FAIXA;
-  const declarante = menor ? f.responsavel.nome || "o responsável legal" : f.acesso.nome || "o aluno";
+  const declarante = menor
+    ? f.responsavel.nome || "o responsável legal"
+    : f.acesso.nome || "o aluno";
 
   return (
     <Tela>
@@ -537,11 +542,23 @@ function Stepper({
               <Campo label="Nome completo" full erro={err("acesso.nome")}>
                 <input {...input("acesso", "nome")} autoComplete="name" />
               </Campo>
-              <Campo label="Crie uma senha" erro={err("acesso.senha_inicial")} hint="Mínimo de 8 caracteres.">
-                <input {...input("acesso", "senha_inicial")} type="password" autoComplete="new-password" />
+              <Campo
+                label="Crie uma senha"
+                erro={err("acesso.senha_inicial")}
+                hint="Mínimo de 8 caracteres."
+              >
+                <input
+                  {...input("acesso", "senha_inicial")}
+                  type="password"
+                  autoComplete="new-password"
+                />
               </Campo>
               <Campo label="Repita a senha" erro={err("acesso.confirmar")}>
-                <input {...input("acesso", "confirmar")} type="password" autoComplete="new-password" />
+                <input
+                  {...input("acesso", "confirmar")}
+                  type="password"
+                  autoComplete="new-password"
+                />
               </Campo>
             </>
           )}
@@ -562,7 +579,13 @@ function Stepper({
                     <input {...input("treino", "faixa")} />
                   </Campo>
                   <Campo label="Grau" erro={err("treino.grau")}>
-                    <input {...input("treino", "grau")} type="number" min={0} max={20} inputMode="numeric" />
+                    <input
+                      {...input("treino", "grau")}
+                      type="number"
+                      min={0}
+                      max={20}
+                      inputMode="numeric"
+                    />
                   </Campo>
                 </>
               ) : (
@@ -606,7 +629,11 @@ function Stepper({
                 </p>
               )}
               <Campo label="CPF" erro={err("pessoal.cpf")}>
-                <input {...input("pessoal", "cpf")} inputMode="numeric" placeholder="000.000.000-00" />
+                <input
+                  {...input("pessoal", "cpf")}
+                  inputMode="numeric"
+                  placeholder="000.000.000-00"
+                />
               </Campo>
               <Campo label="RG" erro={err("pessoal.rg")}>
                 <input {...input("pessoal", "rg")} />
@@ -621,7 +648,11 @@ function Stepper({
                 <input {...input("pessoal", "cidade")} autoComplete="address-level2" />
               </Campo>
               <Campo label="CEP" erro={err("pessoal.cep")}>
-                <input {...input("pessoal", "cep")} inputMode="numeric" autoComplete="postal-code" />
+                <input
+                  {...input("pessoal", "cep")}
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                />
               </Campo>
               <Campo
                 label="WhatsApp"
@@ -689,7 +720,10 @@ function Stepper({
                 <input {...input("contato_emergencia", "nome")} />
               </Campo>
               <Campo label="Parentesco" erro={err("contato_emergencia.parentesco")}>
-                <input {...input("contato_emergencia", "parentesco")} placeholder="Ex.: Mãe, Cônjuge" />
+                <input
+                  {...input("contato_emergencia", "parentesco")}
+                  placeholder="Ex.: Mãe, Cônjuge"
+                />
               </Campo>
               <Campo label="Telefone 1" erro={err("contato_emergencia.telefone")}>
                 <input {...input("contato_emergencia", "telefone")} type="tel" />
@@ -718,10 +752,25 @@ function Stepper({
               </Campo>
               {(
                 [
-                  ["condicoes", "condicoes_medicas", "Possui alguma condição médica (alergias, asma, diabetes, hipertensão)?", "Se sim, qual?"],
-                  ["lesoes", "lesoes_cronicas", "Possui lesões crônicas ou antigas (joelho, ombro, coluna)?", "Se sim, onde?"],
+                  [
+                    "condicoes",
+                    "condicoes_medicas",
+                    "Possui alguma condição médica (alergias, asma, diabetes, hipertensão)?",
+                    "Se sim, qual?",
+                  ],
+                  [
+                    "lesoes",
+                    "lesoes_cronicas",
+                    "Possui lesões crônicas ou antigas (joelho, ombro, coluna)?",
+                    "Se sim, onde?",
+                  ],
                   ["medicacao", "medicacao_continua", "Usa medicamentos contínuos?", "Quais?"],
-                  ["artes", "artes_marciais_anteriores", "Já praticou artes marciais antes?", "Quais?"],
+                  [
+                    "artes",
+                    "artes_marciais_anteriores",
+                    "Já praticou artes marciais antes?",
+                    "Quais?",
+                  ],
                 ] as const
               ).map(([q, campo, pergunta, detalhe]) => (
                 <div key={q} className="grid gap-3 sm:col-span-2">
@@ -774,7 +823,10 @@ function Stepper({
                 <span className="text-sm">
                   Li e aceito o termo de responsabilidade.
                   {err("termos.aceito") && (
-                    <small role="alert" className="mt-1 block text-xs font-semibold text-primary-soft">
+                    <small
+                      role="alert"
+                      className="mt-1 block text-xs font-semibold text-primary-soft"
+                    >
                       {err("termos.aceito")}
                     </small>
                   )}
@@ -807,7 +859,10 @@ function Stepper({
         </fieldset>
 
         {falha && (
-          <p role="alert" className="mt-5 rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm">
+          <p
+            role="alert"
+            className="mt-5 rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm"
+          >
             {falha}
           </p>
         )}
@@ -817,14 +872,14 @@ function Stepper({
             type="button"
             onClick={() => irPara(passo - 1)}
             disabled={passo === 0 || enviando}
-            className="inline-flex h-12 items-center gap-1 rounded-full px-4 font-semibold text-text-muted transition hover:text-text-main disabled:invisible"
+            className="inline-flex h-12 shrink-0 items-center gap-1 rounded-full px-3 font-semibold text-text-muted transition hover:text-text-main disabled:invisible sm:px-4"
           >
             <ChevronLeft size={20} aria-hidden="true" /> Voltar
           </button>
           <button
             type="submit"
             disabled={enviando}
-            className="inline-flex h-12 items-center gap-2 rounded-full bg-primary-strong px-7 font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary"
+            className="inline-flex h-12 min-w-0 items-center justify-center gap-2 rounded-xl btn-cta px-5 font-bold text-text-main transition focus-visible:outline-primary sm:px-7"
           >
             {enviando ? (
               <>

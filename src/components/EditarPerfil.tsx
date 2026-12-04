@@ -161,7 +161,7 @@ export default function EditarPerfil({
                 type="button"
                 onClick={() => arquivo.current?.click()}
                 aria-label={fotoAtual ? "Trocar foto" : "Adicionar foto"}
-                className="absolute -right-1 -bottom-1 grid size-11 place-items-center rounded-full border-4 border-surface bg-primary-strong text-text-main shadow-lg transition hover:brightness-110"
+                className="absolute -right-1 -bottom-1 grid size-11 place-items-center rounded-full border-4 border-surface btn-cta text-text-main shadow-lg transition"
               >
                 {processando ? (
                   <LoaderCircle size={18} className="animate-spin" />
@@ -253,7 +253,7 @@ export default function EditarPerfil({
 
           <button
             type="submit"
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary-strong font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl btn-cta font-bold text-text-main transition focus-visible:outline-primary"
           >
             {salvando ? (
               <>

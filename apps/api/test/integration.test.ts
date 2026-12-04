@@ -14,7 +14,11 @@ import { daily } from "../src/jobs/service.js";
 
 // The suite creates and removes only its own random schema in a dedicated test DB.
 const testURL = process.env.TEST_DATABASE_URL;
-if (!testURL) throw new Error("Set TEST_DATABASE_URL to a PostgreSQL database named bonsai_test.");
+if (!testURL)
+  throw new Error(
+    "Set TEST_DATABASE_URL to a PostgreSQL database named bonsai_test. " +
+      "Sem banco no ambiente? Rode antes: bash scripts/setup-tests.sh",
+  );
 const url = new URL(testURL);
 if (url.pathname !== "/bonsai_test") throw new Error("Tests require database bonsai_test.");
 const schema = `bonsai_test_${randomUUID().replaceAll("-", "")}`;
@@ -3793,6 +3797,122 @@ describe("championships (campeonatos, categorias e inscrições)", () => {
       );
       // a inscrição que entrou durante a espera continua lá
       expect(await vivasNaCategoria(leve), alvo).toBe(1);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Galeria de alunos: GET /alunos?elenco=1 (sinal financeiro e frequência)
+// ---------------------------------------------------------------------------
+describe("student gallery signals (GET /alunos?elenco=1)", () => {
+  let professorToken: string;
+  let terceiro: string;
+  beforeEach(async () => {
+    await user("prof.elenco@example.test", "professor");
+    professorToken = (
+      await request("POST", "/auth/login", { email: "prof.elenco@example.test", password }, "")
+    ).json().access_token;
+    terceiro = await user("terceiro@example.test");
+  });
+  const treino = (id: string, diasAtras: number) =>
+    db.query(
+      `INSERT INTO attendance(user_id,check_in,check_out)
+       VALUES($1, now() - make_interval(days => $2), now() - make_interval(days => $2) + interval '1 hour')`,
+      [id, diasAtras],
+    );
+  const elenco = async (token = adminToken) => {
+    const res = await request("GET", "/alunos?elenco=1", undefined, token);
+    expect(res.statusCode).toBe(200);
+    return new Map<string, Record<string, unknown>>(
+      res.json().data.map((a: Record<string, unknown>) => [a.id, a]),
+    );
+  };
+
+  it("colors finance by status only and gives the charge id to the admin alone", async () => {
+    const vencida = await debt(student, 10); // além da carência (5 dias)
+    await db.query(
+      "INSERT INTO financeiro(user_id,valor,data_vencimento) VALUES($1,'150.00',fn_hoje_sp()+3)",
+      [other],
+    ); // vence em 3 dias
+    const gestor = await elenco();
+    expect(gestor.get(student)).toMatchObject({
+      financeiro: "inadimplente",
+      cobranca_payment_id: vencida.payment_id,
+    });
+    expect(gestor.get(other)).toMatchObject({ financeiro: "vencendo", cobranca_payment_id: null });
+    expect(gestor.get(terceiro)).toMatchObject({ financeiro: "em_dia", cobranca_payment_id: null });
+    // nenhum valor nem data de mensalidade na galeria
+    for (const a of gestor.values()) {
+      expect(a).not.toHaveProperty("situacao_financeira");
+      expect(JSON.stringify(a)).not.toContain("150.00");
+    }
+
+    const professor = await elenco(professorToken);
+    expect(professor.get(student)).toMatchObject({
+      financeiro: "inadimplente",
+      cobranca_payment_id: null,
+    });
+    expect(professor.get(other)?.financeiro).toBe("vencendo");
+    // e o professor continua sem poder cobrar
+    const cobrar = await request(
+      "POST",
+      "/notificacoes/cobrar",
+      { payment_id: vencida.payment_id },
+      professorToken,
+    );
+    expect(cobrar.statusCode).toBe(403);
+  });
+
+  it("computes attendance as a share of the academy's training days in the last 30 days", async () => {
+    expect((await elenco()).get(student)?.frequencia_30d).toBeNull(); // academia sem treino
+    for (const d of [2, 3, 4, 5]) await treino(student, d);
+    for (const d of [2, 3]) await treino(other, d);
+    await treino(other, 40); // fora da janela
+    const e = await elenco();
+    expect(e.get(student)?.frequencia_30d).toBe(100);
+    expect(e.get(other)?.frequencia_30d).toBe(50);
+    expect(e.get(terceiro)?.frequencia_30d).toBe(0);
+  });
+
+  it("keeps the plain list unchanged and the gallery closed to students", async () => {
+    const lista = await request("GET", "/alunos");
+    expect(lista.json().data[0]).not.toHaveProperty("financeiro");
+    expect((await request("GET", "/alunos?elenco=1", undefined, studentToken)).statusCode).toBe(
+      403,
+    );
+    expect((await request("GET", "/alunos?elenco=true")).statusCode).toBe(400);
+  });
+
+  it("sends only what the card needs: no height, weight or BMI", async () => {
+    await db.query("UPDATE aluno_profile SET altura = 1.80, peso = 81 WHERE user_id = $1", [
+      student,
+    ]);
+    // a ficha e a lista comum seguem com as medidas (nada mudou fora da galeria)
+    const lista = (await request("GET", "/alunos?page_size=100")).json().data;
+    expect(lista.find((a: { id: string }) => a.id === student).perfil).toMatchObject({
+      altura: 1.8,
+      peso: 81,
+    });
+    for (const token of [adminToken, professorToken]) {
+      const a = (await elenco(token)).get(student)!;
+      expect(Object.keys(a).sort()).toEqual(
+        [
+          "cobranca_payment_id",
+          "email",
+          "financeiro",
+          "frequencia_30d",
+          "id",
+          "nome",
+          "perfil",
+          "status",
+        ].sort(),
+      );
+      expect(Object.keys(a.perfil as object).sort()).toEqual(
+        ["faixa", "foto_url", "graduacao_nivel", "modalidade", "nivel"].sort(),
+      );
+      const corpo = JSON.stringify(a);
+      for (const campo of ["altura", "peso", "medidas_atualizadas_em", "imc", "imc_classificacao"])
+        expect(corpo).not.toContain(`"${campo}"`);
     }
   });
 });

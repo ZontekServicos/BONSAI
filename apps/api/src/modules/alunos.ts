@@ -54,6 +54,82 @@ function validarPromocao(
 }
 import { generateMonths, situacaoDoMes, situation } from "./billing.js";
 
+/** Dias de vencimento à frente que já contam como "vencendo em breve". */
+export const DIAS_VENCENDO = 7;
+
+/**
+ * Dados da galeria de alunos (GET /alunos?elenco=1). Só sinais, nunca valores
+ * nem datas:
+ *   financeiro  inadimplente = há mensalidade vencida além da carência
+ *               (fn_pendencias_bloqueantes, a mesma regra do bloqueio);
+ *               vencendo = mensalidade em aberto vencendo nos próximos
+ *               DIAS_VENCENDO dias ou vencida ainda dentro da carência;
+ *               em_dia = nenhuma das anteriores.
+ *   frequencia_30d  dias em que o aluno treinou ÷ dias em que a academia teve
+ *               treino (alguma presença), nos últimos 30 dias, em %. null se a
+ *               academia não teve treino no período.
+ *   cobranca_payment_id  só para o gestor (o professor não cobra): a
+ *               mensalidade bloqueante mais antiga, para POST /notificacoes/cobrar.
+ */
+async function elenco(db: DB, ids: string[], carencia: number, gestor: boolean) {
+  const { rows } = await db.query(
+    `WITH janela AS (SELECT now() - interval '30 days' AS desde),
+          treinos AS (
+            SELECT count(DISTINCT (a.check_in AT TIME ZONE 'America/Sao_Paulo')::date)::int AS dias
+              FROM attendance a, janela j WHERE a.check_in >= j.desde)
+     SELECT u.id,
+            CASE WHEN b.payment_id IS NOT NULL THEN 'inadimplente'
+                 WHEN EXISTS (SELECT 1 FROM financeiro f
+                               WHERE f.user_id = u.id AND f.status <> 'pago'
+                                 AND f.data_vencimento <= fn_hoje_sp() + $3::int) THEN 'vencendo'
+                 ELSE 'em_dia' END AS financeiro,
+            CASE WHEN t.dias = 0 THEN NULL
+                 ELSE least(100, round(100.0 * m.dias / t.dias))::int END AS frequencia_30d,
+            CASE WHEN $4::boolean THEN b.payment_id END AS cobranca_payment_id
+       FROM unnest($1::uuid[]) AS u(id)
+       CROSS JOIN treinos t
+       CROSS JOIN janela j
+       LEFT JOIN LATERAL (SELECT payment_id FROM fn_pendencias_bloqueantes(u.id, $2) LIMIT 1) b ON true
+       CROSS JOIN LATERAL (
+         SELECT count(DISTINCT (a.check_in AT TIME ZONE 'America/Sao_Paulo')::date)::int AS dias
+           FROM attendance a WHERE a.user_id = u.id AND a.check_in >= j.desde) m`,
+    [ids, carencia, DIAS_VENCENDO, gestor],
+  );
+  return new Map(
+    rows.map((x) => [
+      x.id as string,
+      {
+        financeiro: x.financeiro as "em_dia" | "vencendo" | "inadimplente",
+        frequencia_30d: x.frequencia_30d as number | null,
+        cobranca_payment_id: x.cobranca_payment_id as string | null,
+      },
+    ]),
+  );
+}
+
+/**
+ * Projeção do aluno para a galeria: lista branca com só o que o card (e a
+ * visão em lista da mesma tela) exibe. Dados de saúde (altura, peso, data das
+ * medidas, IMC) e demais campos do perfil ficam de fora; quem precisa deles
+ * abre a ficha (GET /alunos/:id).
+ */
+function cardDoAluno(a: Record<string, any>) {
+  const p = a.perfil;
+  return {
+    id: a.id,
+    nome: a.nome,
+    email: a.email,
+    status: a.status,
+    perfil: {
+      modalidade: p.modalidade,
+      faixa: p.faixa,
+      graduacao_nivel: p.graduacao_nivel,
+      nivel: p.nivel,
+      foto_url: p.foto_url,
+    },
+  };
+}
+
 export async function aluno(db: DB, id: string) {
   return found(await one(db, `${alunoSQL} WHERE u.id=$1`, [id]));
 }
@@ -76,10 +152,12 @@ export function alunosRoutes(app: FastifyInstance, ctx: Context) {
         sort: z.enum(["nome", "data_matricula"]).default("nome"),
         // só os alunos vinculados à turma (lista de chamada)
         turma_id: uuid.optional(),
+        // galeria de cards: acrescenta situação financeira e frequência
+        elenco: z.literal("1").optional(),
       }),
     },
-    async (_r, _s, _b, q) =>
-      paginate(
+    async (r, _s, _b, q) => {
+      const pagina = await paginate(
         db,
         `${alunoSQL} WHERE ($1::text IS NULL OR u.nome ILIKE '%'||$1||'%' OR u.email::text ILIKE '%'||$1||'%')
       AND ($2::modalidade IS NULL OR p.modalidade=$2) AND ($3::user_status IS NULL OR u.status=$3)
@@ -87,7 +165,19 @@ export function alunosRoutes(app: FastifyInstance, ctx: Context) {
       AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM turma_alunos ta WHERE ta.turma_id=$5 AND ta.user_id=u.id)) ORDER BY ${q.sort === "nome" ? "u.nome" : "p.data_matricula"},u.id`,
         [q.q ?? null, q.modalidade ?? null, q.status ?? null, q.faixa ?? null, q.turma_id ?? null],
         { page: q.page, page_size: q.page_size },
-      ),
+      );
+      if (!q.elenco || pagina.data.length === 0) return pagina;
+      const extras = await elenco(
+        db,
+        pagina.data.map((a) => a.id as string),
+        config.DIAS_CARENCIA,
+        r.account.role === "admin",
+      );
+      return {
+        ...pagina,
+        data: pagina.data.map((a) => ({ ...cardDoAluno(a), ...extras.get(a.id) })),
+      };
+    },
   );
   route(
     app,

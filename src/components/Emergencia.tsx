@@ -29,14 +29,14 @@ const cepTexto = (c: string) => c.replace(/^(\d{5})(\d{3})$/, "$1-$2");
 
 const ROTULO = "text-[10px] font-extrabold tracking-[0.14em] text-text-muted uppercase";
 const BOTAO =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold transition focus-visible:outline-primary";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition focus-visible:outline-primary";
 
 function Telefone({ numero, whatsapp = true }: { numero: string; whatsapp?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <a
         href={`tel:+${numero}`}
-        className={`${BOTAO} bg-primary-strong text-text-main hover:brightness-110`}
+        className={`${BOTAO} btn-cta text-text-main`}
         aria-label={`Ligar para ${telefoneTexto(numero)}`}
       >
         <Phone size={16} aria-hidden="true" />

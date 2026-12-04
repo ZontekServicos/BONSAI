@@ -306,7 +306,7 @@ export function PainelMensalidades({
             type="button"
             onClick={() => void cobrarSelecionados()}
             disabled={!qtdMarcados || cobrando}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary-strong px-5 text-sm font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl btn-cta px-5 text-sm font-bold text-text-main transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {cobrando ? (
               <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
@@ -515,7 +515,7 @@ export function PainelMensalidades({
                     setSelecionado(i);
                   }}
                   aria-label={`Dar baixa na mensalidade de ${i.nome}`}
-                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-primary-strong px-4 text-sm font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary sm:w-auto"
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl btn-cta px-4 text-sm font-bold text-text-main transition focus-visible:outline-primary sm:w-auto"
                 >
                   <HandCoins size={16} aria-hidden="true" /> Dar baixa
                 </button>
@@ -726,7 +726,7 @@ function ConfirmarBaixa({
         <button
           type="submit"
           disabled={enviando || !!invalido}
-          className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-primary-strong px-6 text-base font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
         >
           {enviando ? (
             <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
@@ -874,7 +874,7 @@ function GerarCobranca({
         <button
           type="submit"
           disabled={enviando || !!invalido}
-          className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-primary-strong px-6 text-base font-bold text-text-main transition hover:brightness-110 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
         >
           {enviando ? (
             <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />

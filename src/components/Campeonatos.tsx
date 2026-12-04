@@ -103,8 +103,8 @@ const tomStatus = (s: InscricaoStatus) =>
   s === "confirmada" ? "ok" : s === "cancelada" ? "neutro" : "alerta";
 
 const BOTAO =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-bold transition";
-const PRIMARIO = `${BOTAO} bg-primary-strong text-text-main hover:brightness-110 disabled:opacity-60`;
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition";
+const PRIMARIO = `${BOTAO} btn-cta text-text-main disabled:opacity-60`;
 const SECUNDARIO = `${BOTAO} border border-border-strong text-text-main hover:bg-surface-raised disabled:opacity-60`;
 
 function Dialogo({

@@ -35,3 +35,14 @@ This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin con
 `src/main.tsx` imports `src/index.css`, so global font wiring belongs in `src/index.css`. Keep CSS `@import` statements first, then add any `@font-face` rules and font-family defaults there.
 
 Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascade layer overrides every layer regardless of specificity. Put global element styles, such as resets and defaults for `body`, headings, `button`, or `input`, inside `@layer base { ... }` so utility classes on those elements still apply. Tailwind's Preflight already applies `box-sizing: border-box`, removes default margins, and sets `font: inherit` on form controls, so do not repeat those rules.
+
+## Testes (auditoria e validação)
+
+A suíte de integração exige um PostgreSQL descartável com o banco `bonsai_test` e a variável `TEST_DATABASE_URL`. **Não rode `pnpm test` direto num ambiente sem banco**: a suíte para com `Set TEST_DATABASE_URL…`. Rode primeiro:
+
+```bash
+bash scripts/setup-tests.sh            # sobe o banco descartável, builda e roda a suíte inteira
+bash scripts/setup-tests.sh --so-banco # só sobe o banco e imprime a TEST_DATABASE_URL para usar com pnpm test
+```
+
+O script usa Docker (`postgres:18`) ou os binários do PostgreSQL do sistema, nunca o banco de produção, e só aceita `localhost` com o banco `bonsai_test`. Migrações não precisam ser aplicadas à mão: a suíte cria um schema aleatório e aplica todas sozinha.

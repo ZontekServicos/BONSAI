@@ -27,7 +27,7 @@ export function Turmas() {
         <button
           type="button"
           onClick={() => setEditando("nova")}
-          className="inline-flex h-11 items-center gap-2 rounded-full bg-primary-strong px-5 text-sm font-bold text-text-main transition hover:brightness-110"
+          className="inline-flex h-11 items-center gap-2 rounded-xl btn-cta px-5 text-sm font-bold text-text-main transition"
         >
           <Plus size={18} aria-hidden="true" /> Nova turma
         </button>
@@ -383,7 +383,7 @@ export function TurmaModal({
               <button
                 type="submit"
                 disabled={enviando || nomeCurto}
-                className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-primary-strong px-6 text-base font-bold text-text-main transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {enviando && <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />}
                 {turmaId ? "Salvar turma" : "Criar turma"}
