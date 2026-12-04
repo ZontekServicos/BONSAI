@@ -107,6 +107,29 @@ async function elenco(db: DB, ids: string[], carencia: number, gestor: boolean) 
   );
 }
 
+/**
+ * Projeção do aluno para a galeria: lista branca com só o que o card (e a
+ * visão em lista da mesma tela) exibe. Dados de saúde (altura, peso, data das
+ * medidas, IMC) e demais campos do perfil ficam de fora; quem precisa deles
+ * abre a ficha (GET /alunos/:id).
+ */
+function cardDoAluno(a: Record<string, any>) {
+  const p = a.perfil;
+  return {
+    id: a.id,
+    nome: a.nome,
+    email: a.email,
+    status: a.status,
+    perfil: {
+      modalidade: p.modalidade,
+      faixa: p.faixa,
+      graduacao_nivel: p.graduacao_nivel,
+      nivel: p.nivel,
+      foto_url: p.foto_url,
+    },
+  };
+}
+
 export async function aluno(db: DB, id: string) {
   return found(await one(db, `${alunoSQL} WHERE u.id=$1`, [id]));
 }
@@ -150,7 +173,10 @@ export function alunosRoutes(app: FastifyInstance, ctx: Context) {
         config.DIAS_CARENCIA,
         r.account.role === "admin",
       );
-      return { ...pagina, data: pagina.data.map((a) => ({ ...a, ...extras.get(a.id) })) };
+      return {
+        ...pagina,
+        data: pagina.data.map((a) => ({ ...cardDoAluno(a), ...extras.get(a.id) })),
+      };
     },
   );
   route(

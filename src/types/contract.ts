@@ -244,8 +244,12 @@ export type Aluno = User & { role: "aluno"; perfil: AlunoProfile };
 
 /** Sinal financeiro da galeria de alunos: só a cor, nunca valores ou datas. */
 export type SituacaoElenco = "em_dia" | "vencendo" | "inadimplente";
-/** GET /alunos?elenco=1 (equipe): o aluno da lista com os sinais da galeria. */
-export type AlunoElenco = Aluno & {
+/**
+ * GET /alunos?elenco=1 (equipe): só o necessário para o card + os sinais da
+ * galeria. Sem altura, peso, medidas ou IMC (dados de saúde ficam na ficha).
+ */
+export type AlunoElenco = Pick<Aluno, "id" | "nome" | "email" | "status"> & {
+  perfil: Pick<AlunoProfile, "modalidade" | "faixa" | "graduacao_nivel" | "nivel" | "foto_url">;
   financeiro: SituacaoElenco;
   /** % dos dias com treino na academia (últimos 30 dias) em que o aluno treinou. */
   frequencia_30d: number | null;

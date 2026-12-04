@@ -3882,4 +3882,37 @@ describe("student gallery signals (GET /alunos?elenco=1)", () => {
     );
     expect((await request("GET", "/alunos?elenco=true")).statusCode).toBe(400);
   });
+
+  it("sends only what the card needs: no height, weight or BMI", async () => {
+    await db.query("UPDATE aluno_profile SET altura = 1.80, peso = 81 WHERE user_id = $1", [
+      student,
+    ]);
+    // a ficha e a lista comum seguem com as medidas (nada mudou fora da galeria)
+    const lista = (await request("GET", "/alunos?page_size=100")).json().data;
+    expect(lista.find((a: { id: string }) => a.id === student).perfil).toMatchObject({
+      altura: 1.8,
+      peso: 81,
+    });
+    for (const token of [adminToken, professorToken]) {
+      const a = (await elenco(token)).get(student)!;
+      expect(Object.keys(a).sort()).toEqual(
+        [
+          "cobranca_payment_id",
+          "email",
+          "financeiro",
+          "frequencia_30d",
+          "id",
+          "nome",
+          "perfil",
+          "status",
+        ].sort(),
+      );
+      expect(Object.keys(a.perfil as object).sort()).toEqual(
+        ["faixa", "foto_url", "graduacao_nivel", "modalidade", "nivel"].sort(),
+      );
+      const corpo = JSON.stringify(a);
+      for (const campo of ["altura", "peso", "medidas_atualizadas_em", "imc", "imc_classificacao"])
+        expect(corpo).not.toContain(`"${campo}"`);
+    }
+  });
 });
