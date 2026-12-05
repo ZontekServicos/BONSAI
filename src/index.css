@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800;1,900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700;800;900&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&display=swap");
 @import "tailwindcss";
 
 /* =====================================================================
@@ -51,6 +51,24 @@
 
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --animate-alert-in: alert-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Entrada em cascata: fade + leve subida. "backwards" (e não "both") devolve o
+     transform ao elemento quando termina, para o hover voltar a funcionar. */
+  --animate-rise: rise 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  /* Faixa de brilho que atravessa o card no hover */
+  @keyframes shimmer {
+    from {
+      transform: translateX(-120%) skewX(-18deg);
+    }
+    to {
+      transform: translateX(220%) skewX(-18deg);
+    }
+  }
   @keyframes alert-in {
     from {
       opacity: 0;
@@ -83,6 +101,33 @@
   &:active:not(:disabled) {
     transform: scale(0.99);
   }
+}
+
+/* Vidro fosco: camada translúcida sobre o fundo ambiente, com a "luz" vindo de
+   cima (degradê claro no topo + filete interno) e sombra longa e macia embaixo.
+   Uso: className="glass …" no JSX ou @apply glass nas classes legadas. */
+@utility glass {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-accent) 5%, transparent),
+      transparent 38%
+    ),
+    color-mix(in srgb, var(--color-surface) 62%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 9%, transparent);
+  border-top-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-accent) 7%, transparent),
+    0 24px 48px -28px color-mix(in srgb, var(--color-secondary) 95%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Halo vermelho de foco (inputs, buscas, botões) */
+@utility halo-focus {
+  border-color: var(--color-primary);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-primary) 24%, transparent),
+    0 0 28px -4px color-mix(in srgb, var(--color-primary) 55%, transparent);
 }
 
 /* Telas baixas (iPhone SE/8, paisagem): compacta o ritmo vertical. Uso: short:mt-4 */
@@ -1463,4 +1508,301 @@ tbody tr:hover {
   font: inherit;
   font-size: 12px;
   resize: vertical;
+}
+
+/* ==========================================================================
+   Direção de arte: vidro, luz e movimento
+   Fica no fim do arquivo de propósito: sobrepõe o tema plano anterior sem
+   reescrever cada regra. Tudo usa só os tokens do @theme (preto/vermelho/branco).
+   ========================================================================== */
+
+/* Fundo ambiente: o vidro precisa de algo atrás para desfocar. Brasa vermelha
+   no alto à direita, névoa branca à esquerda e uma vinheta, fixos na tela. */
+@layer base {
+  body {
+    background:
+      radial-gradient(
+        60rem 42rem at 100% -8%,
+        color-mix(in srgb, var(--color-primary) 16%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        44rem 34rem at -6% 18%,
+        color-mix(in srgb, var(--color-accent) 5%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        52rem 40rem at 70% 112%,
+        color-mix(in srgb, var(--color-primary-deep) 14%, transparent),
+        transparent 62%
+      ),
+      var(--color-background);
+    background-attachment: fixed;
+  }
+}
+
+/* --- 1. Profundidade: superfícies de vidro -------------------------------- */
+.card,
+.metric,
+.modal {
+  @apply glass;
+}
+.card,
+.metric {
+  border-radius: 16px;
+}
+.sidebar {
+  border-right: 1px solid color-mix(in srgb, var(--color-accent) 8%, transparent);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-accent) 4%, transparent),
+      transparent 30%
+    ),
+    color-mix(in srgb, var(--color-surface) 55%, transparent);
+  backdrop-filter: blur(22px) saturate(140%);
+}
+@media (max-width: 950px) {
+  /* gaveta aberta sobre o conteúdo: mais opaca para o texto de trás não competir */
+  .sidebar {
+    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  }
+}
+.sidebar nav button.active {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-accent) 20%, transparent),
+    0 12px 28px -14px color-mix(in srgb, var(--color-primary) 80%, transparent);
+}
+.date,
+.menu,
+.metric i {
+  border-color: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  background: color-mix(in srgb, var(--color-surface-raised) 55%, transparent);
+  backdrop-filter: blur(12px);
+}
+.modal-bg {
+  backdrop-filter: blur(10px) saturate(120%);
+}
+.metric.alert {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--color-primary) 14%, transparent),
+      transparent 55%
+    ),
+    color-mix(in srgb, var(--color-surface) 62%, transparent);
+}
+/* Divisória do cabeçalho do card: quase invisível, o vidro já separa */
+.card-head {
+  border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 6%, transparent);
+}
+
+/* --- 2. Tipografia editorial e respiro ------------------------------------ */
+.page-header h1 {
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+.page-header p,
+.workspace-body > p,
+.metric > p,
+.cell-note {
+  font-weight: 300;
+}
+.card-head h2,
+.modal header h2 {
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.metric > span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.metric > strong {
+  margin-top: 22px;
+  font-weight: 900;
+  font-size: clamp(38px, 9vw, 58px);
+  letter-spacing: -0.02em;
+}
+.page {
+  padding-top: 52px;
+}
+.page-header {
+  margin-bottom: 44px;
+}
+.metrics {
+  gap: 22px;
+}
+.metric {
+  min-height: 196px;
+  padding: 32px;
+}
+.card-head {
+  padding: 32px 36px 24px;
+}
+.workspace-body {
+  padding: 28px 36px 32px;
+}
+.workspace-card {
+  margin: 28px 0;
+}
+@media (min-width: 721px) {
+  /* (no celular a tabela vira cartões e tem o próprio espaçamento) */
+  .card .table-wrap {
+    padding: 0 12px 8px;
+  }
+  td {
+    padding-block: 16px;
+  }
+}
+.modal {
+  padding: 34px;
+}
+@media (max-width: 720px) {
+  /* no celular o respiro vem do ritmo vertical, não das laterais */
+  .page {
+    padding-top: 28px;
+  }
+  .page-header {
+    margin-bottom: 28px;
+  }
+  .metric {
+    min-height: 0;
+    padding: 24px;
+  }
+  .card-head,
+  .workspace-body {
+    padding: 20px 16px;
+  }
+  .modal {
+    padding: 22px;
+  }
+}
+
+/* --- 3. Movimento: entrada em cascata ------------------------------------- */
+/* Cada filho surge com fade + leve subida, um depois do outro (até 12 passos;
+   o resto entra junto do 12º para a tela nunca demorar a ficar completa). */
+.page > *,
+.metrics > *,
+.stagger > *,
+tbody > tr {
+  animation: var(--animate-rise);
+  animation-delay: calc(var(--passo, 12) * 55ms);
+}
+tbody > tr {
+  animation-duration: 420ms;
+  animation-delay: calc(var(--passo, 12) * 28ms);
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(1) {
+  --passo: 0;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(2) {
+  --passo: 1;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(3) {
+  --passo: 2;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(4) {
+  --passo: 3;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(5) {
+  --passo: 4;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(6) {
+  --passo: 5;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(7) {
+  --passo: 6;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(8) {
+  --passo: 7;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(9) {
+  --passo: 8;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(10) {
+  --passo: 9;
+}
+:is(.page, .metrics, .stagger, tbody) > :nth-child(11) {
+  --passo: 10;
+}
+/* As métricas esperam o cabeçalho da página entrar */
+.metrics > * {
+  animation-delay: calc(120ms + var(--passo, 12) * 70ms);
+}
+
+/* --- Hover disruptivo: brilho que atravessa o card ------------------------ */
+.metric::after,
+.shimmer::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-accent) 9%, transparent),
+    transparent
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  content: "";
+}
+@media (hover: hover) {
+  .metric:hover::after,
+  .shimmer:hover::after {
+    animation: shimmer 900ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .metric:hover {
+    border-top-color: color-mix(in srgb, var(--color-accent) 32%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-accent) 12%, transparent),
+      0 30px 60px -30px color-mix(in srgb, var(--color-secondary) 100%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--color-accent) 6%, transparent);
+  }
+}
+
+/* --- 4. Foco marcante: halo de luz vermelha ------------------------------- */
+.workspace-body :is(input, select, textarea):focus-visible,
+.card-head > :is(input, select):focus-visible,
+.modal-fields :is(input, select, textarea):focus-visible,
+.student-row select:focus-visible,
+.search:focus-within {
+  @apply halo-focus;
+}
+.workspace-body :is(input, select, textarea),
+.card-head > :is(input, select),
+.modal-fields :is(input, select, textarea),
+.search {
+  background: color-mix(in srgb, var(--color-background) 60%, transparent);
+  transition:
+    border-color 200ms ease,
+    box-shadow 260ms ease,
+    background-color 200ms ease;
+}
+:is(.primary, .secondary, .btn-cta):focus-visible {
+  outline: 0;
+  box-shadow:
+    0 0 0 2px var(--color-background),
+    0 0 0 4px var(--color-primary),
+    0 0 30px -4px color-mix(in srgb, var(--color-primary) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* sem cascata: o atraso deixaria a tela vazia sem a animação que o explica */
+  .page > *,
+  .metrics > *,
+  .stagger > *,
+  tbody > tr {
+    animation: none;
+  }
+  .metric::after,
+  .shimmer::after {
+    display: none;
+  }
+}
+/* o campo da busca é transparente: quem desenha a caixa (vidro e halo) é .search */
+.search input {
+  background: transparent;
 }
