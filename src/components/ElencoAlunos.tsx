@@ -9,7 +9,7 @@
  *   demais casos (e sempre para o professor) → "Ver ficha".
  * O professor vê o badge, mas não cobra: cobranca_payment_id só vem para o gestor.
  */
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { MessageCircle, IdCard } from "lucide-react";
 import type { AlunoElenco, CobrancaWhatsApp, SituacaoElenco } from "../types/contract";
 import { MODALIDADE_COM_FAIXA } from "../types/contract";
@@ -33,6 +33,17 @@ const abrirAba = () => {
   if (w) w.opener = null;
   return w;
 };
+
+/**
+ * Cor do halo da moldura no hover: a própria faixa (token --color-faixa-*).
+ * Preta brilharia preto sobre preto, então vira branco; coral, vermelho.
+ */
+function brilhoDaFaixa(fundo: string | undefined) {
+  if (!fundo) return "var(--color-accent)";
+  const cor = /^bg-faixa-([a-z]+)$/.exec(fundo)?.[1];
+  if (cor === "preta") return "var(--color-accent)";
+  return cor ? `var(--color-faixa-${cor})` : "var(--color-faixa-vermelha)";
+}
 
 function SinalFinanceiro({ situacao }: { situacao: SituacaoElenco }) {
   const s = SINAL[situacao];
@@ -63,8 +74,8 @@ function TracosGrau({ graus }: { graus: number }) {
 
 function Atributo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl bg-background/60 px-2 py-2.5">
-      <span className="max-w-full truncate text-[10px] font-bold tracking-[0.12em] text-text-subtle uppercase">
+    <div className="flex min-w-0 flex-col items-center gap-2 rounded-xl border border-accent/6 bg-background/45 px-2 py-3 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-accent)_5%,transparent)]">
+      <span className="max-w-full truncate text-[10px] font-light tracking-[0.2em] text-text-muted uppercase">
         {rotulo}
       </span>
       {children}
@@ -109,21 +120,33 @@ export function AlunoCard({
   }
 
   return (
+    // Carta física: vidro (glass) + reflexo diagonal + sombra longa; no hover
+    // sobe 2%, um brilho atravessa (shimmer) e a moldura acende na cor da faixa.
     <article
-      className={`@container relative flex min-w-0 flex-col items-center rounded-xl border bg-surface px-4 pt-5 pb-4 text-center transition duration-200 hover:border-accent/20 ${
-        aluno.financeiro === "inadimplente" ? "border-primary/40" : "border-border"
-      }`}
+      style={{ "--faixa-brilho": brilhoDaFaixa(faixa?.fundo) } as CSSProperties}
+      className="glass shimmer group @container relative isolate flex h-full min-w-0 flex-col items-center overflow-hidden rounded-xl px-5 pt-6 pb-5 text-center transition duration-300 ease-out hover:scale-[1.02] hover:border-t-accent/35"
     >
-      <span className="absolute top-3.5 left-4 max-w-[60%] truncate text-[10px] font-bold tracking-[0.16em] text-text-subtle uppercase">
+      {/* reflexo de "foil" no canto superior, como numa carta impressa */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-accent)_8%,transparent),transparent_42%)]"
+      />
+      {aluno.financeiro === "inadimplente" && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-primary/45 ring-inset shadow-[inset_0_24px_48px_-36px_var(--color-primary)]"
+        />
+      )}
+      <span className="absolute top-4 left-5 max-w-[60%] truncate text-[10px] font-light tracking-[0.22em] text-text-muted uppercase">
         {labels[p.modalidade]}
       </span>
-      <span className="absolute top-3 right-3">
+      <span className="absolute top-3.5 right-4">
         <SinalFinanceiro situacao={aluno.financeiro} />
       </span>
 
       {/* Identidade: a moldura grossa é a cor da faixa (Jiu-Jitsu). */}
       <div
-        className={`mt-4 rounded-full p-1.5 ring-1 ring-border-strong ${faixa?.fundo ?? "bg-surface-raised"}`}
+        className={`mt-5 rounded-full p-1.5 ring-1 ring-border-strong transition duration-300 ease-out group-hover:scale-[1.04] group-hover:ring-2 group-hover:ring-[var(--faixa-brilho)] group-hover:shadow-[0_0_36px_-4px_var(--faixa-brilho)] ${faixa?.fundo ?? "bg-surface-raised"}`}
         title={jj ? p.faixa : undefined}
       >
         <Avatar
@@ -133,17 +156,17 @@ export function AlunoCard({
         />
       </div>
 
-      <h3 className="mt-3 w-full truncate font-display text-xl leading-tight font-extrabold uppercase">
+      <h3 className="mt-4 w-full truncate font-display text-2xl leading-none font-black tracking-tight uppercase">
         {aluno.nome}
       </h3>
-      <p className="mt-0.5 w-full truncate text-xs text-text-muted">
+      <p className="mt-1.5 w-full truncate text-xs font-light tracking-wide text-text-muted">
         {jj ? `Faixa ${p.faixa.replace(/^faixa\s+/i, "")}` : p.faixa}
         {aluno.status === "inativo" && " · Inativo"}
       </p>
 
-      <div className="mt-4 grid w-full grid-cols-1 gap-2 @min-[12rem]:grid-cols-2">
+      <div className="mt-5 grid w-full grid-cols-1 gap-2 @min-[12rem]:grid-cols-2">
         <Atributo rotulo="Presença">
-          <strong className="font-display text-2xl leading-none font-extrabold">
+          <strong className="font-display text-3xl leading-none font-black">
             {aluno.frequencia_30d == null ? "—" : `${aluno.frequencia_30d}%`}
           </strong>
         </Atributo>
@@ -156,8 +179,10 @@ export function AlunoCard({
         </Atributo>
       </div>
 
+      {/* empurra a ação para o pé da carta: cartas da mesma linha alinham o botão */}
+      <span aria-hidden="true" className="min-h-5 flex-1" />
       {erro && (
-        <p role="alert" className="mt-3 w-full text-xs text-primary-soft">
+        <p role="alert" className="mb-3 w-full text-xs text-primary-soft">
           {erro}
         </p>
       )}
@@ -166,7 +191,7 @@ export function AlunoCard({
           type="button"
           onClick={cobrarNoWhatsApp}
           disabled={cobrando}
-          className="btn-cta mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl whitespace-nowrap px-4 text-sm font-bold focus-visible:outline-primary"
+          className="btn-cta inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold tracking-wide whitespace-nowrap uppercase"
         >
           <MessageCircle
             size={17}
@@ -179,7 +204,7 @@ export function AlunoCard({
         <button
           type="button"
           onClick={onFicha}
-          className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl whitespace-nowrap border border-accent/25 px-4 text-sm font-bold text-text-main transition hover:border-accent/60 focus-visible:outline-primary"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-accent/20 bg-accent/3 px-4 text-sm font-extrabold tracking-wide whitespace-nowrap text-text-main uppercase transition duration-200 hover:border-accent/60 hover:bg-accent/8 focus-visible:outline-0 focus-visible:halo-focus"
         >
           <IdCard size={17} aria-hidden="true" className="hidden shrink-0 @min-[11rem]:block" />
           Ver ficha
@@ -200,7 +225,7 @@ export function GaleriaAlunos({
 }) {
   if (!alunos.length) return <div className="empty">Nenhum aluno encontrado.</div>;
   return (
-    <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+    <ul className="stagger mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
       {alunos.map((a) => (
         <li key={a.id} className="min-w-0">
           <AlunoCard aluno={a} podeCobrar={podeCobrar} onFicha={() => onFicha(a.id)} />

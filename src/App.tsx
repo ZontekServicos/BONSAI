@@ -52,9 +52,9 @@ const CadastroPorConvite = lazy(() =>
 // celular (o 100vh do iOS inclui a área sob a barra do navegador e "estoura" a tela).
 const fullHeight = "min-h-screen supports-[height:100svh]:min-h-svh";
 const fieldBox =
-  "flex h-14 short:h-12 items-center gap-3 rounded-xl border border-accent/35 bg-background/70 px-4 backdrop-blur-sm text-text-muted transition duration-200 " +
-  "hover:border-accent/60 focus-within:border-primary focus-within:bg-surface focus-within:text-text-main " +
-  "focus-within:ring-4 focus-within:ring-primary/20 has-[input:disabled]:opacity-60";
+  "flex h-14 short:h-12 items-center gap-3 rounded-xl border border-accent/30 bg-background/50 px-4 backdrop-blur-md text-text-muted transition duration-300 " +
+  "hover:border-accent/60 focus-within:bg-surface/70 focus-within:text-text-main " +
+  "focus-within:halo-focus has-[input:disabled]:opacity-60";
 const fieldInput =
   "h-full min-w-0 flex-1 bg-transparent text-base text-text-main placeholder:text-text-muted focus-visible:outline-none";
 
@@ -128,7 +128,7 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
 
       {/* Formulário */}
       <section
-        className={`relative flex flex-1 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8 lg:border-l lg:border-border lg:bg-surface/80 lg:px-12 lg:backdrop-blur-sm xl:px-20 ${fullHeight}`}
+        className={`relative flex flex-1 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8 lg:border-l lg:border-accent/10 lg:bg-surface/55 lg:px-12 lg:backdrop-blur-xl xl:px-20 ${fullHeight}`}
       >
         <header
           className={`sticky top-0 z-20 -mx-4 shrink-0 px-4 py-3 transition-colors duration-300 sm:-mx-8 sm:px-8 lg:hidden ${
@@ -141,7 +141,7 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
         {/* flex-1 + justify-center-safe: centraliza quando sobra altura e, quando
             não sobra, alinha ao topo e rola, sem cortar o conteúdo. */}
         <div className="flex flex-1 flex-col justify-center-safe py-6 short:py-4">
-          <div className="@container mx-auto w-full max-w-md">
+          <div className="stagger @container mx-auto w-full max-w-md">
             <header>
               <p className="text-xs font-bold tracking-[0.28em] text-primary-soft uppercase">
                 Bem-vindo de volta
@@ -155,7 +155,7 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
                 aria-hidden="true"
                 className="mt-3 block h-1 w-16 -skew-x-12 rounded-full bg-primary short:mt-2"
               />
-              <p className="mt-3 text-[15px] text-text-muted short:mt-2 short:text-sm">
+              <p className="mt-3 text-[15px] font-light text-text-muted short:mt-2 short:text-sm">
                 Entre para gerenciar ou acompanhar sua jornada.
               </p>
             </header>
