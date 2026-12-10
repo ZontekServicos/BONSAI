@@ -16,6 +16,8 @@ import {
   Film,
   Flag,
   Hourglass,
+  Lock,
+  LockOpen,
   ShieldAlert,
   Trash2,
   Upload,
@@ -23,8 +25,10 @@ import {
 import type {
   Databook,
   DatabookConfig,
+  EtapaTrilha,
   EnvioMidia,
   ItemCurriculo,
+  ItemTrilha,
   Meta,
   Midia,
   Paginated,
@@ -43,7 +47,7 @@ import {
 import { api, errorMessage } from "../lib/api";
 import { Card, Loading, Notice, Pager, day, today, useResource } from "./ui";
 import { Avatar } from "./Perfil";
-import { FaixaVisual, legendaGrau } from "./Faixa";
+import { FaixaVisual, fundoDaGraduacao, legendaGrau } from "./Faixa";
 
 export type PapelDatabook = "aluno" | "equipe";
 type Aba = "geral" | "tecnicas" | "treinos" | "metas" | "videos";
@@ -355,6 +359,9 @@ function Proibidas({ d }: { d: Databook }) {
             className="rounded-full border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-bold text-text-main"
           >
             {t.nome}
+            {t.libera_em && (
+              <span className="font-light text-text-muted"> · {liberaNa(d, t.libera_em)}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -372,7 +379,8 @@ function Vazio({ icone, children }: { icone: ReactNode; children: ReactNode }) {
 }
 
 // ---------------------------------------------------------------------------
-// Técnicas (checklist)
+// Técnicas: trilha de faixas (anteriores como histórico, atual em destaque,
+// próximas trancadas) com as técnicas agrupadas por categoria em cada uma.
 // ---------------------------------------------------------------------------
 type Filtro = "pendentes" | "aguardando" | "validadas" | "todas";
 const FILTROS: { id: Filtro; rotulo: string; vale: (p: ProgressoTecnica | null) => boolean }[] = [
@@ -381,6 +389,22 @@ const FILTROS: { id: Filtro; rotulo: string; vale: (p: ProgressoTecnica | null) 
   { id: "validadas", rotulo: "Validadas", vale: (p) => p?.status === "validado" },
   { id: "todas", rotulo: "Todas", vale: () => true },
 ];
+
+/** Faixas claras: o ícone dentro do marcador vai em preto. */
+const FAIXAS_CLARAS = new Set(["branca", "cinza", "amarela", "laranja", "verde"]);
+
+function porCategoria<T extends ItemCurriculo>(itens: T[]): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  for (const i of itens) m.set(i.tecnica.categoria, [...(m.get(i.tecnica.categoria) ?? []), i]);
+  return [...m];
+}
+
+function liberaNa(d: Databook, graduacao: string) {
+  const rotulo = rotuloGraduacao(d.aluno.modalidade, graduacao);
+  return d.aluno.modalidade === MODALIDADE_COM_FAIXA
+    ? `Libera na ${rotulo.toLowerCase()}`
+    : `Libera no nível ${rotulo}`;
+}
 
 function Tecnicas({
   d,
@@ -391,64 +415,295 @@ function Tecnicas({
   papel: PapelDatabook;
   onMudou: () => void;
 }) {
+  const proxima = d.trilha.find((e) => e.posicao === "futura")?.graduacao;
+  return (
+    <div className="grid min-w-0 gap-5">
+      {d.trilha.length === 0 ? (
+        <div className="glass rounded-2xl">
+          <Vazio icone={<BookOpenCheck />}>
+            {d.graduacao
+              ? "A academia ainda não cadastrou o currículo desta modalidade."
+              : "A faixa do cadastro não foi reconhecida. Peça à academia para corrigir e ver o currículo."}
+          </Vazio>
+        </div>
+      ) : (
+        <ol
+          aria-label="Trilha de graduações"
+          className="relative grid min-w-0 gap-5 before:absolute before:top-6 before:bottom-6 before:left-[15px] before:w-0.5 before:bg-accent/12"
+        >
+          {d.trilha.map((e) => (
+            <EtapaFaixa
+              key={e.graduacao}
+              e={e}
+              d={d}
+              proxima={e.graduacao === proxima}
+              papel={papel}
+              onMudou={onMudou}
+            />
+          ))}
+        </ol>
+      )}
+      {d.proibidas.length > 0 && <Proibidas d={d} />}
+    </div>
+  );
+}
+
+function EtapaFaixa({
+  e,
+  d,
+  proxima,
+  papel,
+  onMudou,
+}: {
+  e: EtapaTrilha;
+  d: Databook;
+  proxima: boolean;
+  papel: PapelDatabook;
+  onMudou: () => void;
+}) {
+  const atual = e.posicao === "atual";
+  const futura = e.posicao === "futura";
+  const [aberta, setAberta] = useState(atual);
   const [filtro, setFiltro] = useState<Filtro>(
     papel === "equipe" && d.resumo.aguardando_validacao > 0 ? "aguardando" : "pendentes",
   );
+  const obrigatorias = e.itens.filter((i) => i.tipo === "obrigatoria");
+  const validadas = obrigatorias.filter((i) => i.progresso?.status === "validado").length;
+  const concluida = obrigatorias.length > 0 && validadas === obrigatorias.length;
+  const bloqueadas = e.itens.filter((i) => i.bloqueada).length;
   const f = FILTROS.find((x) => x.id === filtro)!;
-  const grupos = useMemo(() => {
-    const m = new Map<string, ItemCurriculo[]>();
-    for (const item of d.curriculo.filter((c) => f.vale(c.progresso)))
-      m.set(item.tecnica.categoria, [...(m.get(item.tecnica.categoria) ?? []), item]);
-    return [...m];
-  }, [d, f]);
+  const visiveis = atual ? e.itens.filter((i) => f.vale(i.progresso)) : e.itens;
+  const grupos = porCategoria(visiveis);
+  const id = `etapa-${e.graduacao}`;
+  const rotulo = rotuloGraduacao(d.aluno.modalidade, e.graduacao);
+
+  const selo = atual ? (
+    <span className="rounded-full bg-primary-strong px-2.5 py-0.5 text-[10px] font-extrabold tracking-[0.14em] text-accent uppercase">
+      Atual
+    </span>
+  ) : futura ? (
+    <span className="inline-flex items-center gap-1 rounded-full border border-accent/20 px-2.5 py-0.5 text-[10px] font-extrabold tracking-[0.14em] text-text-muted uppercase">
+      <Lock size={10} aria-hidden="true" /> {proxima ? "Próxima" : "Futura"}
+    </span>
+  ) : (
+    <span
+      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold tracking-[0.14em] uppercase ${
+        concluida ? "border-accent bg-accent text-secondary" : "border-accent/25 text-text-muted"
+      }`}
+    >
+      {concluida ? "Concluída" : "Anterior"}
+    </span>
+  );
+
   return (
-    <div className="grid min-w-0 gap-5">
-      <div role="group" aria-label="Filtrar técnicas" className="flex flex-wrap gap-2">
-        {FILTROS.map((x) => {
-          const n = d.curriculo.filter((c) => x.vale(c.progresso)).length;
-          return (
-            <button
-              key={x.id}
-              type="button"
-              aria-pressed={filtro === x.id}
-              onClick={() => setFiltro(x.id)}
-              className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
-                filtro === x.id
-                  ? "border-accent bg-accent text-secondary"
-                  : "border-accent/20 text-text-muted hover:border-accent/50 hover:text-text-main"
-              }`}
-            >
-              {x.rotulo} <span className="ml-1 opacity-70">{n}</span>
-            </button>
-          );
-        })}
-      </div>
-      {grupos.length === 0 && (
-        <div className="glass rounded-2xl">
-          <Vazio icone={<BookOpenCheck />}>
-            {d.curriculo.length
-              ? "Nenhuma técnica neste filtro."
-              : "A academia ainda não cadastrou o currículo desta graduação."}
-          </Vazio>
+    <li className="relative min-w-0 pl-12">
+      {/* Marcador na cor da faixa sobre a linha da trilha */}
+      <span aria-hidden="true" className="absolute top-5 left-0 grid size-8 place-items-center">
+        {atual && (
+          <span className="absolute inset-0 rounded-full bg-primary/45 motion-safe:animate-ping" />
+        )}
+        <span
+          className={`relative grid size-8 place-items-center rounded-full border border-border-strong ring-4 ring-background ${
+            fundoDaGraduacao(e.graduacao) ?? "bg-surface-raised"
+          } ${FAIXAS_CLARAS.has(e.graduacao) ? "text-secondary" : "text-accent"} ${
+            futura ? "opacity-55" : ""
+          }`}
+        >
+          {futura ? (
+            <Lock size={13} strokeWidth={2.75} />
+          ) : concluida ? (
+            <Check size={15} strokeWidth={3} />
+          ) : null}
+        </span>
+      </span>
+
+      <section
+        aria-labelledby={`${id}-titulo`}
+        className={`min-w-0 rounded-3xl p-5 transition sm:p-6 ${
+          atual
+            ? "glass border border-primary/45 shadow-[0_24px_60px_-32px_color-mix(in_srgb,var(--color-primary)_80%,transparent)]"
+            : futura
+              ? "border border-dashed border-accent/15 bg-surface/30"
+              : "border border-accent/8 bg-surface/45 opacity-80 focus-within:opacity-100 hover:opacity-100"
+        }`}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <h3
+            id={`${id}-titulo`}
+            className="font-display text-xl font-black tracking-tight break-words uppercase sm:text-2xl"
+          >
+            {rotulo}
+          </h3>
+          {selo}
+          <span className="text-xs font-light text-text-muted sm:ml-auto">
+            {obrigatorias.length
+              ? `${validadas}/${obrigatorias.length} obrigatórias validadas`
+              : `${e.itens.length} técnica${e.itens.length === 1 ? "" : "s"}`}
+          </span>
         </div>
-      )}
-      {grupos.map(([categoria, itens]) => (
-        <Card key={categoria} title={categoria}>
-          <ul className="stagger grid gap-3">
-            {itens.map((item) => (
-              <TecnicaLinha
-                key={item.tecnica.id}
-                item={item}
-                alunoId={d.aluno.id}
-                papel={papel}
-                onMudou={onMudou}
-              />
+
+        {atual && obrigatorias.length > 0 && (
+          <div
+            role="progressbar"
+            aria-label={`Obrigatórias validadas na ${rotulo.toLowerCase()}`}
+            aria-valuemin={0}
+            aria-valuemax={obrigatorias.length}
+            aria-valuenow={validadas}
+            className="mt-4 h-1.5 overflow-hidden rounded-full bg-accent/10"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-[width]"
+              style={{ width: `${(validadas / obrigatorias.length) * 100}%` }}
+            />
+          </div>
+        )}
+
+        {/* Fechada: só as bandeiras de categoria, como prévia do que vem */}
+        {!aberta && e.itens.length > 0 && (
+          <ul
+            className="mt-4 flex flex-wrap gap-2"
+            aria-label={`Categorias da ${rotulo.toLowerCase()}`}
+          >
+            {porCategoria(e.itens).map(([c, l]) => (
+              <li key={c}>
+                <BandeiraCategoria nome={c} n={l.length} />
+              </li>
             ))}
           </ul>
-        </Card>
-      ))}
-      {d.proibidas.length > 0 && <Proibidas d={d} />}
-    </div>
+        )}
+        {!aberta && futura && bloqueadas > 0 && (
+          <p className="mt-3 flex items-center gap-1.5 text-xs font-light text-text-muted">
+            <Lock size={12} aria-hidden="true" /> {bloqueadas} técnica
+            {bloqueadas > 1 ? "s ainda proibidas" : " ainda proibida"} na sua graduação.
+          </p>
+        )}
+
+        {!atual && e.itens.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={aberta}
+            aria-controls={`${id}-corpo`}
+            onClick={() => setAberta(!aberta)}
+            className={`${BOTAO_SECUNDARIO} mt-4`}
+          >
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className={`transition ${aberta ? "rotate-180" : ""}`}
+            />
+            {aberta ? "Recolher" : futura ? "Espiar técnicas" : "Ver histórico"}
+          </button>
+        )}
+
+        {aberta && (
+          <div id={`${id}-corpo`} className="mt-5 grid min-w-0 grid-cols-1 gap-6">
+            {atual && (
+              <div role="group" aria-label="Filtrar técnicas" className="flex flex-wrap gap-2">
+                {FILTROS.map((x) => {
+                  const n = e.itens.filter((c) => x.vale(c.progresso)).length;
+                  return (
+                    <button
+                      key={x.id}
+                      type="button"
+                      aria-pressed={filtro === x.id}
+                      onClick={() => setFiltro(x.id)}
+                      className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
+                        filtro === x.id
+                          ? "border-accent bg-accent text-secondary"
+                          : "border-accent/20 text-text-muted hover:border-accent/50 hover:text-text-main"
+                      }`}
+                    >
+                      {x.rotulo} <span className="ml-1 opacity-70">{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {grupos.length === 0 && (
+              <Vazio icone={<BookOpenCheck />}>
+                {e.itens.length
+                  ? "Nenhuma técnica neste filtro."
+                  : "A academia ainda não cadastrou o currículo desta graduação."}
+              </Vazio>
+            )}
+            {grupos.map(([categoria, itens]) => (
+              <div key={categoria} className="grid min-w-0 grid-cols-1 gap-3">
+                <h4 className="flex flex-wrap items-center gap-2">
+                  <BandeiraCategoria
+                    nome={categoria}
+                    n={itens.length}
+                    obrigatorias={itens.filter((i) => i.tipo === "obrigatoria").length}
+                  />
+                </h4>
+                <ul className="stagger grid gap-3">
+                  {itens.map((item) =>
+                    item.bloqueada ? (
+                      <TecnicaBloqueada key={item.tecnica.id} item={item} d={d} />
+                    ) : (
+                      <TecnicaLinha
+                        key={item.tecnica.id}
+                        item={item}
+                        alunoId={d.aluno.id}
+                        papel={papel}
+                        onMudou={onMudou}
+                        extra={
+                          futura ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-success/45 px-2 py-0.5 text-[10px] font-bold text-success">
+                              <LockOpen size={11} aria-hidden="true" /> Liberado para treino
+                            </span>
+                          ) : undefined
+                        }
+                      />
+                    ),
+                  )}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </li>
+  );
+}
+
+/** Bandeira da categoria: identifica de relance "3 de passagem, 2 de finalização". */
+function BandeiraCategoria({
+  nome,
+  n,
+  obrigatorias,
+}: {
+  nome: string;
+  n: number;
+  obrigatorias?: number;
+}) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-accent/20 bg-accent/6 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.14em] text-text-main uppercase">
+      <Flag size={11} aria-hidden="true" className="shrink-0 text-primary-soft" />
+      <span className="min-w-0 truncate">{nome}</span>
+      <span className="shrink-0 font-bold text-text-muted">
+        {n}
+        {obrigatorias ? ` · ${obrigatorias} obrig.` : ""}
+      </span>
+    </span>
+  );
+}
+
+/** Técnica proibida na graduação atual: aparece na trilha, mas sem ações. */
+function TecnicaBloqueada({ item, d }: { item: ItemTrilha; d: Databook }) {
+  return (
+    <li className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-2xl border border-accent/8 bg-background/20 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <Lock size={16} aria-hidden="true" className="shrink-0 text-text-subtle" />
+      <span className="min-w-0">
+        <strong className="block font-bold break-words text-text-muted">{item.tecnica.nome}</strong>
+        <span className="text-xs font-light text-text-subtle">
+          {item.tipo === "obrigatoria" ? "Obrigatória" : "Recomendada"} aqui · ainda proibida para
+          você
+        </span>
+      </span>
+      <span className="col-start-2 justify-self-start rounded-full border border-accent/20 bg-accent/5 px-3 py-1 text-[11px] font-bold text-text-muted sm:col-start-auto">
+        {item.libera_em ? liberaNa(d, item.libera_em) : "Proibida no regulamento"}
+      </span>
+    </li>
   );
 }
 
@@ -463,11 +718,14 @@ function TecnicaLinha({
   alunoId,
   papel,
   onMudou,
+  extra,
 }: {
   item: ItemCurriculo;
   alunoId: string;
   papel: PapelDatabook;
   onMudou: () => void;
+  /** Selo a mais na linha de detalhes (ex.: "Liberado para treino"). */
+  extra?: ReactNode;
 }) {
   const [aberto, setAberto] = useState(false);
   const [nota, setNota] = useState<"" | "validar" | "devolver">("");
@@ -504,6 +762,7 @@ function TecnicaLinha({
               <span className={item.tipo === "obrigatoria" ? "font-bold text-text-main" : ""}>
                 {item.tipo === "obrigatoria" ? "Obrigatória" : "Recomendada"}
               </span>
+              {extra}
               {p && p.vezes_estudada > 0 && (
                 <span>
                   Estudada {p.vezes_estudada}× · última em {day(p.ultimo_estudo!)}
