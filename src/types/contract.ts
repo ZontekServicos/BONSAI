@@ -725,21 +725,6 @@ export interface ItemCurriculo {
   videos: number;
 }
 
-/** Item da trilha: técnica de uma graduação, com o bloqueio na graduação atual. */
-export interface ItemTrilha extends ItemCurriculo {
-  /** Proibida na graduação atual do aluno: não pode ser estudada ainda. */
-  bloqueada: boolean;
-  /** Graduação em que deixa de ser proibida (null: proibida em todas). */
-  libera_em: string | null;
-}
-
-/** Uma graduação da trilha, na ordem da modalidade. */
-export interface EtapaTrilha {
-  graduacao: string;
-  posicao: "anterior" | "atual" | "futura";
-  itens: ItemTrilha[];
-}
-
 export interface DatabookResumo {
   obrigatorias: number;
   obrigatorias_validadas: number;
@@ -764,9 +749,7 @@ export interface Databook {
   graduacao: string | null;
   curriculo: ItemCurriculo[];
   /** Técnicas proibidas para a graduação atual (alerta de segurança). */
-  proibidas: (TecnicaResumo & { libera_em: string | null })[];
-  /** Graduações com currículo (e sempre a atual); vazia se a faixa não é reconhecida. */
-  trilha: EtapaTrilha[];
+  proibidas: TecnicaResumo[];
   resumo: DatabookResumo;
 }
 

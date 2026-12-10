@@ -61,12 +61,6 @@ export function desenhoFaixa(texto: string): DesenhoFaixa | null {
   };
 }
 
-/** Cor sólida de uma graduação do currículo ("azul", "coral"…); null fora das faixas. */
-export function fundoDaGraduacao(graduacao: string): string | null {
-  if (graduacao === "coral") return CORAL;
-  return (FUNDO as Record<string, string>)[graduacao] ?? null;
-}
-
 export const legendaGrau = (n: number) => (n <= 0 ? "sem grau" : `${n}º grau`);
 
 /** Só a barra (decorativa: o texto da graduação vai na legenda ao lado/abaixo). */

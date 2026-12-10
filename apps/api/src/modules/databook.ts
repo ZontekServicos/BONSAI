@@ -382,11 +382,9 @@ export function databookRoutes(app: FastifyInstance, ctx: Context) {
     staffOrSelf(r, p.id);
     const a = await perfil(db, p.id);
     const graduacao = graduacaoDoAluno(a);
-    const [linhas, extra, trava] = await Promise.all([
-      // Currículo inteiro da modalidade (todas as graduações): a trilha de faixas
-      // mostra o que já passou e o que vem; a graduação atual vira o checklist.
+    const [itens, proibidas, extra, trava] = await Promise.all([
       db.query(
-        `SELECT rg.graduacao, rg.tipo, t.id, t.nome, t.categoria, t.descricao,
+        `SELECT t.id, t.nome, t.categoria, t.descricao, rg.tipo,
                 pt.status, pt.vezes_estudada, pt.ultimo_estudo, pt.dominado_em, pt.validado_em,
                 v.nome AS validado_por_nome, pt.observacao_professor,
                 (SELECT count(*)::int FROM midias m
@@ -395,9 +393,16 @@ export function databookRoutes(app: FastifyInstance, ctx: Context) {
            JOIN tecnicas t ON t.id = rg.tecnica_id
            LEFT JOIN progresso_tecnica pt ON pt.tecnica_id = t.id AND pt.user_id = $1
            LEFT JOIN users v ON v.id = pt.validado_por
-          WHERE t.modalidade = $2 AND t.ativa
+          WHERE t.modalidade = $2 AND t.ativa AND rg.graduacao = $3 AND rg.tipo <> 'proibida'
           ORDER BY rg.tipo, t.categoria, t.nome`,
-        [a.id, a.modalidade],
+        [a.id, a.modalidade, graduacao],
+      ),
+      db.query(
+        `SELECT t.id, t.nome, t.categoria, t.descricao
+           FROM requisitos_graduacao rg JOIN tecnicas t ON t.id = rg.tecnica_id
+          WHERE t.modalidade = $1 AND t.ativa AND rg.graduacao = $2 AND rg.tipo = 'proibida'
+          ORDER BY t.categoria, t.nome`,
+        [a.modalidade, graduacao],
       ),
       one(
         db,
@@ -413,20 +418,7 @@ export function databookRoutes(app: FastifyInstance, ctx: Context) {
       ),
       travaLigada(db),
     ]);
-    const ordem = graduacoesDa(a.modalidade);
-    const atual = graduacao ? ordem.indexOf(graduacao) : -1;
-    const proibidaEm = new Map<string, Set<string>>();
-    for (const x of linhas.rows)
-      if (x.tipo === "proibida")
-        proibidaEm.set(x.id, (proibidaEm.get(x.id) ?? new Set()).add(x.graduacao));
-    // Proibida na graduação atual: primeira graduação seguinte em que deixa de ser.
-    const bloqueio = (id: string) => {
-      if (!graduacao || !proibidaEm.get(id)?.has(graduacao))
-        return { bloqueada: false, libera_em: null };
-      const libera = ordem.slice(atual + 1).find((g) => !proibidaEm.get(id)!.has(g));
-      return { bloqueada: true, libera_em: libera ?? null };
-    };
-    const item = (x: (typeof linhas.rows)[number]) => ({
+    const curriculo = itens.rows.map((x) => ({
       tecnica: { id: x.id, nome: x.nome, categoria: x.categoria, descricao: x.descricao },
       tipo: x.tipo,
       videos: x.videos,
@@ -441,31 +433,7 @@ export function databookRoutes(app: FastifyInstance, ctx: Context) {
             observacao_professor: x.observacao_professor,
           }
         : null,
-    });
-    const curriculo = linhas.rows
-      .filter((x) => x.graduacao === graduacao && x.tipo !== "proibida")
-      .map(item);
-    const proibidas = linhas.rows
-      .filter((x) => x.graduacao === graduacao && x.tipo === "proibida")
-      .map((x) => ({
-        id: x.id,
-        nome: x.nome,
-        categoria: x.categoria,
-        descricao: x.descricao,
-        libera_em: bloqueio(x.id).libera_em,
-      }));
-    // Trilha: graduações com currículo (e sempre a atual), na ordem da modalidade.
-    const trilha =
-      atual < 0
-        ? []
-        : ordem.flatMap((g, i) => {
-            const itens = linhas.rows
-              .filter((x) => x.graduacao === g && x.tipo !== "proibida")
-              .map((x) => ({ ...item(x), ...bloqueio(x.id) }));
-            if (!itens.length && i !== atual) return [];
-            const posicao = i < atual ? "anterior" : i === atual ? "atual" : "futura";
-            return [{ graduacao: g, posicao, itens }];
-          });
+    }));
     const conta = (tipo: string, status?: string) =>
       curriculo.filter((c) => c.tipo === tipo && (!status || c.progresso?.status === status))
         .length;
@@ -483,8 +451,7 @@ export function databookRoutes(app: FastifyInstance, ctx: Context) {
       },
       graduacao,
       curriculo,
-      proibidas,
-      trilha,
+      proibidas: proibidas.rows,
       resumo: {
         obrigatorias,
         obrigatorias_validadas: obrigatoriasValidadas,
