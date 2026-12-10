@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Camera, LockKeyhole } from "lucide-react";
+import { BookOpenCheck, Camera, ChevronRight, LockKeyhole } from "lucide-react";
 import { Avatar, BotaoEditarPerfil, alturaTexto, pesoTexto } from "./Perfil";
 
 // Modal carregado só quando o aluno abre (traz o Zod e o tratamento de imagem).
@@ -35,7 +35,7 @@ import {
 import { MODALIDADE_COM_FAIXA } from "../types/contract";
 import { FaixaVisual, legendaGrau } from "./Faixa";
 
-export function Member() {
+export function Member({ onDatabook }: { onDatabook?: () => void }) {
   const [revision, setRevision] = useState(0);
   const [card, setCard] = useState<Carteirinha>();
   const [cardError, setCardError] = useState("");
@@ -190,6 +190,28 @@ export function Member() {
           </Suspense>
         )}
         {card && <p className="cell-note">QR renovado automaticamente. Apresente na recepção.</p>}
+        {profile.data && onDatabook && (
+          <button
+            type="button"
+            onClick={onDatabook}
+            className="group btn-cta mt-5 flex w-full items-center gap-4 rounded-2xl px-5 py-4 text-left"
+          >
+            <BookOpenCheck size={26} aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 flex-1">
+              <strong className="block font-display text-xl leading-none font-black tracking-wide uppercase">
+                Meu Databook
+              </strong>
+              <span className="mt-1 block text-xs font-light opacity-90">
+                Técnicas da faixa, treinos, metas e vídeos
+              </span>
+            </span>
+            <ChevronRight
+              size={22}
+              aria-hidden="true"
+              className="shrink-0 transition-transform group-hover:translate-x-1"
+            />
+          </button>
+        )}
         {blocked && (
           <p>
             Regularize as mensalidades na recepção. Após a confirmação do pagamento, a carteirinha é

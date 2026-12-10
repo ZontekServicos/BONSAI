@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
 import pg from "pg";
 import sharp from "sharp";
 import { decodeJwt, SignJWT } from "jose";
@@ -34,6 +35,11 @@ let studentToken: string;
 let passwordHash: string;
 let imagemWebp: Buffer;
 let imagemJpeg: Buffer;
+let ambiente: Record<string, string>;
+// Bucket S3 falso (vídeos do Databook): guarda tamanho e tipo de cada objeto.
+// A assinatura SigV4 é coberta em storage.test.ts com o vetor oficial da AWS.
+let s3: Server;
+const objetos = new Map<string, { tamanho: number; mime: string }>();
 const password = "Correct-test-password-2026";
 const origin = "http://localhost:8443";
 async function request(
@@ -96,7 +102,31 @@ beforeAll(async () => {
   await adminDB.query("CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public");
   await adminDB.query(`CREATE SCHEMA ${schema}`);
   await adminDB.end();
-  config = readConfig({
+  s3 = createServer((req, res) => {
+    const chave = new URL(req.url ?? "/", "http://s3.test").pathname;
+    if (req.method === "PUT") {
+      let tamanho = 0;
+      req.on("data", (c: Buffer) => (tamanho += c.length));
+      req.on("end", () => {
+        objetos.set(chave, { tamanho, mime: String(req.headers["content-type"] ?? "") });
+        res.writeHead(200).end();
+      });
+      return;
+    }
+    const o = objetos.get(chave);
+    if (req.method === "HEAD") {
+      if (!o) return res.writeHead(404).end();
+      return res.writeHead(200, { "content-length": o.tamanho, "content-type": o.mime }).end();
+    }
+    if (req.method === "DELETE") {
+      objetos.delete(chave);
+      return res.writeHead(204).end();
+    }
+    res.writeHead(405).end();
+  });
+  await new Promise<void>((ok) => s3.listen(0, "127.0.0.1", ok));
+  const porta = (s3.address() as { port: number }).port;
+  ambiente = {
     DATABASE_URL: url.toString(),
     JWT_ACCESS_SECRET: "a".repeat(40),
     JWT_QR_SECRET: "q".repeat(40),
@@ -104,7 +134,12 @@ beforeAll(async () => {
     WHATSAPP_LOJA: "+55 (11) 99999-0000",
     PIX_CHAVE: "financeiro@academia.test",
     NODE_ENV: "test",
-  });
+    S3_ENDPOINT: `http://127.0.0.1:${porta}`,
+    S3_BUCKET: "bonsai-test",
+    S3_ACCESS_KEY_ID: "teste",
+    S3_SECRET_ACCESS_KEY: "segredo-de-teste",
+  };
+  config = readConfig(ambiente);
   db = createDatabase(config);
   await db.query(await readFile("database/schema.sql", "utf8"));
   await db.query(await readFile("database/migrations/0002_runtime.sql", "utf8"));
@@ -118,6 +153,7 @@ beforeAll(async () => {
   await db.query(await readFile("database/migrations/0010_turmas.sql", "utf8"));
   await db.query(await readFile("database/migrations/0011_lembretes_cobranca.sql", "utf8"));
   await db.query(await readFile("database/migrations/0012_campeonatos.sql", "utf8"));
+  await db.query(await readFile("database/migrations/0013_databook.sql", "utf8"));
   app = await buildApp(config, db, { logger: false, stream: false });
   await app.ready();
   passwordHash = await hashPassword(password);
@@ -135,6 +171,7 @@ beforeEach(async () => {
   ).json().access_token;
 });
 afterAll(async () => {
+  s3?.close();
   await app?.close();
   await db?.close();
   const cleanup = new pg.Client({ connectionString: testURL });
@@ -3914,5 +3951,717 @@ describe("student gallery signals (GET /alunos?elenco=1)", () => {
       for (const campo of ["altura", "peso", "medidas_atualizadas_em", "imc", "imc_classificacao"])
         expect(corpo).not.toContain(`"${campo}"`);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Databook do aluno (0013): currículo, checklist, trava, treinos, metas e vídeos
+// ---------------------------------------------------------------------------
+describe("student databook", () => {
+  let professor: string;
+  let professorToken: string;
+  let otherToken: string;
+  beforeEach(async () => {
+    professor = await user("prof.databook@example.test", "professor");
+    professorToken = (
+      await request("POST", "/auth/login", { email: "prof.databook@example.test", password }, "")
+    ).json().access_token;
+    otherToken = (
+      await request("POST", "/auth/login", { email: "other@example.test", password }, "")
+    ).json().access_token;
+    // configuração e currículo sobrevivem ao TRUNCATE users: volta ao padrão
+    await db.query("UPDATE databook_config SET trava_graduacao = false");
+    await db.query("DELETE FROM tecnicas WHERE nome LIKE 'Teste %'");
+    await db.query("UPDATE tecnicas SET ativa = true");
+  });
+  const tecnica = async (nome: string) =>
+    (await one(db, "SELECT id FROM tecnicas WHERE nome = $1 AND modalidade = 'jiu_jitsu'", [nome]))
+      .id as string;
+  const databook = (token = studentToken, id = student) =>
+    request("GET", `/databook/alunos/${id}`, undefined, token);
+  const faixa = (id: string, texto: string) =>
+    db.query("UPDATE aluno_profile SET faixa = $2 WHERE user_id = $1", [id, texto]);
+  const nomes = (l: { nome: string }[]) => l.map((x) => x.nome);
+
+  it("shows the curriculum and the prohibited techniques of the current belt", async () => {
+    const res = await databook();
+    expect(res.statusCode).toBe(200);
+    const d = res.json();
+    expect(d.graduacao).toBe("branca");
+    expect(d.aluno).toMatchObject({ id: student, modalidade: "jiu_jitsu", faixa: "Faixa branca" });
+    const fuga = d.curriculo.find(
+      (c: { tecnica: { nome: string } }) => c.tecnica.nome === "Fuga de quadril",
+    );
+    expect(fuga).toMatchObject({ tipo: "obrigatoria", progresso: null });
+    const obrigatorias = d.curriculo.filter(
+      (c: { tipo: string }) => c.tipo === "obrigatoria",
+    ).length;
+    expect(obrigatorias).toBeGreaterThan(10);
+    expect(d.resumo).toMatchObject({
+      obrigatorias,
+      obrigatorias_validadas: 0,
+      apto_graduacao: false,
+      trava_graduacao: false,
+      treinos_30d: 0,
+      rpe_medio_30d: null,
+    });
+    // proibidas na branca adulta: calcanhar e joelho sim; chave de pé reta não
+    expect(nomes(d.proibidas)).toEqual(
+      expect.arrayContaining(["Chave de calcanhar", "Chave de joelho"]),
+    );
+    expect(nomes(d.proibidas)).not.toContain("Chave de pé reta");
+
+    // equipe lê; outro aluno e anônimo, não
+    expect((await databook(professorToken)).statusCode).toBe(200);
+    expect((await databook(adminToken)).statusCode).toBe(200);
+    expect((await databook(otherToken)).statusCode).toBe(403);
+    expect((await databook("")).statusCode).toBe(401);
+
+    // faixa infantil: chave de pé reta passa a ser proibida
+    await faixa(student, "Cinza e branca");
+    const kid = (await databook()).json();
+    expect(kid.graduacao).toBe("cinza");
+    expect(nomes(kid.proibidas)).toContain("Chave de pé reta");
+    // marrom: a chave de joelho sai das proibidas e entra no currículo
+    await faixa(student, "Faixa marrom");
+    const marrom = (await databook()).json();
+    expect(nomes(marrom.proibidas)).not.toContain("Chave de joelho");
+    expect(marrom.curriculo.map((c: { tecnica: { nome: string } }) => c.tecnica.nome)).toContain(
+      "Chave de joelho",
+    );
+    // faixa em texto não reconhecido: Databook vazio, sem erro
+    await faixa(student, "Faixa sei-la");
+    expect((await databook()).json()).toMatchObject({
+      graduacao: null,
+      curriculo: [],
+      proibidas: [],
+    });
+  });
+
+  it("lets the student study and claim mastery, and the teacher validate or send back", async () => {
+    const fuga = await tecnica("Fuga de quadril");
+    const base = `/databook/alunos/${student}/tecnicas/${fuga}`;
+    const estudo = await request("POST", `${base}/estudo`, undefined, studentToken);
+    expect(estudo.statusCode).toBe(200);
+    expect(estudo.json()).toMatchObject({ status: "estudando", vezes_estudada: 1 });
+    // mesmo dia não conta de novo
+    expect(
+      (await request("POST", `${base}/estudo`, undefined, studentToken)).json().vezes_estudada,
+    ).toBe(1);
+
+    // só o próprio aluno marca
+    expect((await request("POST", `${base}/estudo`, undefined, otherToken)).statusCode).toBe(403);
+    expect((await request("PUT", base, { status: "dominado" }, professorToken)).statusCode).toBe(
+      403,
+    );
+
+    const dominado = await request("PUT", base, { status: "dominado" }, studentToken);
+    expect(dominado.json()).toMatchObject({ status: "dominado" });
+    expect(dominado.json().dominado_em).not.toBeNull();
+    const fila = await request("GET", "/databook/validacoes", undefined, professorToken);
+    expect(fila.statusCode).toBe(200);
+    expect(fila.json()).toEqual([
+      expect.objectContaining({
+        aluno_id: student,
+        tecnica_id: fuga,
+        tecnica_nome: "Fuga de quadril",
+      }),
+    ]);
+    expect((await request("GET", "/databook/validacoes", undefined, studentToken)).statusCode).toBe(
+      403,
+    );
+
+    // devolver exige dizer o que ajustar
+    expect((await request("POST", `${base}/devolucao`, {}, professorToken)).statusCode).toBe(400);
+    const devolvida = await request(
+      "POST",
+      `${base}/devolucao`,
+      { observacao: "Quadril mais alto na saída." },
+      professorToken,
+    );
+    expect(devolvida.json()).toMatchObject({
+      status: "estudando",
+      dominado_em: null,
+      observacao_professor: "Quadril mais alto na saída.",
+    });
+    expect(
+      (await request("GET", "/databook/validacoes", undefined, professorToken)).json(),
+    ).toEqual([]);
+
+    await request("PUT", base, { status: "dominado" }, studentToken);
+    const validada = await request("POST", `${base}/validacao`, {}, professorToken);
+    expect(validada.json()).toMatchObject({
+      status: "validado",
+      validado_por_nome: "Pessoa Teste",
+    });
+    expect(validada.json().validado_em).not.toBeNull();
+    // validada não volta pela mão do aluno
+    const volta = await request("PUT", base, { status: "estudando" }, studentToken);
+    expect(volta.statusCode).toBe(409);
+    expect(volta.json().error.code).toBe("TECNICA_JA_VALIDADA");
+    expect((await databook()).json().resumo.obrigatorias_validadas).toBe(1);
+    // o aluno não valida a si mesmo
+    expect((await request("POST", `${base}/validacao`, {}, studentToken)).statusCode).toBe(403);
+
+    // o professor valida mesmo sem o aluno ter marcado (viu no tatame)
+    const kimura = await tecnica("Kimura");
+    expect(
+      (
+        await request(
+          "POST",
+          `/databook/alunos/${student}/tecnicas/${kimura}/validacao`,
+          {},
+          professorToken,
+        )
+      ).json().status,
+    ).toBe("validado");
+
+    // proibida na faixa: fora do checklist
+    const calcanhar = await tecnica("Chave de calcanhar");
+    const proibida = await request(
+      "POST",
+      `/databook/alunos/${student}/tecnicas/${calcanhar}/estudo`,
+      undefined,
+      studentToken,
+    );
+    expect(proibida.statusCode).toBe(409);
+    expect(proibida.json().error.code).toBe("TECNICA_PROIBIDA");
+    // técnica de outra modalidade ou inexistente: 404
+    expect(
+      (
+        await request(
+          "POST",
+          `/databook/alunos/${student}/tecnicas/${randomUUID()}/estudo`,
+          undefined,
+          studentToken,
+        )
+      ).statusCode,
+    ).toBe(404);
+  });
+
+  it("locks the belt change until every required technique is validated", async () => {
+    const promover = (id: string, body: Record<string, unknown>, token = professorToken) =>
+      request("POST", `/alunos/${id}/graduacoes`, body, token);
+    // trava desligada (padrão): promove normalmente
+    expect(
+      (await promover(other, { faixa_nova: "Faixa azul", graduacao_nova: 0 })).statusCode,
+    ).toBe(201);
+
+    expect(
+      (await request("PATCH", "/databook/config", { trava_graduacao: true }, professorToken))
+        .statusCode,
+    ).toBe(403);
+    const liga = await request("PATCH", "/databook/config", { trava_graduacao: true });
+    expect(liga.json()).toEqual({ trava_graduacao: true, videos_disponiveis: true });
+    expect((await databook()).json().resumo.trava_graduacao).toBe(true);
+
+    const bloqueada = await promover(student, { faixa_nova: "Faixa azul", graduacao_nova: 0 });
+    expect(bloqueada.statusCode).toBe(409);
+    expect(bloqueada.json().error.code).toBe("GRADUACAO_BLOQUEADA");
+    const total = (await databook()).json().resumo.obrigatorias;
+    expect(bloqueada.json().error.details.pendentes).toHaveLength(total);
+    // grau dentro da mesma faixa não trava
+    expect(
+      (await promover(student, { faixa_nova: "Faixa branca", graduacao_nova: 2 })).statusCode,
+    ).toBe(201);
+    // professor não libera exceção; o gestor sim, e fica registrado
+    expect(
+      (
+        await promover(student, {
+          faixa_nova: "Faixa azul",
+          graduacao_nova: 0,
+          ignorar_trava: true,
+        })
+      ).statusCode,
+    ).toBe(409);
+    const liberada = await promover(
+      student,
+      {
+        faixa_nova: "Faixa azul",
+        graduacao_nova: 0,
+        ignorar_trava: true,
+        observacao: "Veio de outra academia.",
+      },
+      adminToken,
+    );
+    expect(liberada.statusCode).toBe(201);
+    expect(liberada.json().observacao).toMatch(
+      new RegExp(`^Veio de outra academia\\. Liberada pelo gestor com ${total} técnica`),
+    );
+
+    // com todas as obrigatórias da faixa atual validadas, o professor promove
+    const terceiro = await user("terceiro.databook@example.test");
+    await db.query(
+      `INSERT INTO progresso_tecnica (user_id, tecnica_id, status, validado_em, validado_por)
+       SELECT $1, rg.tecnica_id, 'validado', now(), $2 FROM requisitos_graduacao rg
+         JOIN tecnicas t ON t.id = rg.tecnica_id
+        WHERE t.modalidade = 'jiu_jitsu' AND rg.graduacao = 'branca' AND rg.tipo = 'obrigatoria'`,
+      [terceiro, professor],
+    );
+    const pronto = await request("GET", `/databook/alunos/${terceiro}`, undefined, professorToken);
+    expect(pronto.json().resumo.apto_graduacao).toBe(true);
+    expect(
+      (await promover(terceiro, { faixa_nova: "Faixa azul", graduacao_nova: 0 })).statusCode,
+    ).toBe(201);
+  });
+
+  it("keeps a training log with RPE that also counts as study", async () => {
+    const fuga = await tecnica("Fuga de quadril");
+    const montada = await tecnica("Montada");
+    const hoje = todaySP();
+    const treinar = (body: Record<string, unknown>, token = studentToken) =>
+      request("POST", `/databook/alunos/${student}/treinos`, body, token);
+    const criado = await treinar({
+      data: hoje,
+      rpe: 7,
+      duracao_min: 90,
+      anotacoes: "Drill de fuga de quadril e transição para a montada.",
+      tecnicas: [fuga, montada],
+    });
+    expect(criado.statusCode).toBe(201);
+    expect(criado.json()).toMatchObject({ data: hoje, rpe: 7, duracao_min: 90 });
+    expect(nomes(criado.json().tecnicas)).toEqual(["Fuga de quadril", "Montada"]);
+    // técnica treinada conta como estudada
+    const item = (await databook())
+      .json()
+      .curriculo.find((c: { tecnica: { id: string } }) => c.tecnica.id === fuga);
+    expect(item.progresso).toMatchObject({
+      status: "estudando",
+      vezes_estudada: 1,
+      ultimo_estudo: hoje,
+    });
+
+    for (const body of [
+      { data: shift(hoje, 0, 1), rpe: 5 }, // futuro
+      { data: shift(hoje, 0, -61), rpe: 5 }, // antigo demais
+      { data: hoje, rpe: 11 },
+      { data: hoje, rpe: 0 },
+      { data: hoje, rpe: 5, tecnicas: [fuga, fuga] },
+      { data: hoje, rpe: 5, extra: 1 },
+    ])
+      expect((await treinar(body)).statusCode, JSON.stringify(body)).toBe(400);
+    expect((await treinar({ data: hoje, rpe: 5 }, professorToken)).statusCode).toBe(403);
+    expect((await treinar({ data: hoje, rpe: 5 }, otherToken)).statusCode).toBe(403);
+    const calcanhar = await tecnica("Chave de calcanhar");
+    expect((await treinar({ data: hoje, rpe: 5, tecnicas: [calcanhar] })).statusCode).toBe(409);
+
+    await treinar({ data: shift(hoje, 0, -3), rpe: 4 });
+    const lista = await request(
+      "GET",
+      `/databook/alunos/${student}/treinos`,
+      undefined,
+      professorToken,
+    );
+    expect(lista.json()).toMatchObject({ total: 2 });
+    expect(lista.json().data[0].data).toBe(hoje);
+    expect((await databook()).json().resumo).toMatchObject({ treinos_30d: 2, rpe_medio_30d: 5.5 });
+    expect(
+      (await request("GET", `/databook/alunos/${student}/treinos`, undefined, otherToken))
+        .statusCode,
+    ).toBe(403);
+
+    const id = criado.json().id;
+    expect(
+      (await request("DELETE", `/databook/alunos/${student}/treinos/${id}`, undefined, otherToken))
+        .statusCode,
+    ).toBe(403);
+    expect(
+      (await request("DELETE", `/databook/alunos/${other}/treinos/${id}`, undefined, otherToken))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await request(
+          "DELETE",
+          `/databook/alunos/${student}/treinos/${id}`,
+          undefined,
+          studentToken,
+        )
+      ).statusCode,
+    ).toBe(204);
+  });
+
+  it("tracks goals over time, set by the student or the teacher", async () => {
+    const base = `/databook/alunos/${student}/metas`;
+    const guarda = await tecnica("Guarda fechada");
+    const minha = await request(
+      "POST",
+      base,
+      {
+        titulo: "Melhorar a quebra de postura",
+        tecnica_id: guarda,
+        prazo: shift(todaySP(), 0, 60),
+      },
+      studentToken,
+    );
+    expect(minha.statusCode).toBe(201);
+    expect(minha.json()).toMatchObject({
+      status: "ativa",
+      progresso: 0,
+      tecnica: { id: guarda, nome: "Guarda fechada" },
+      criada_por_nome: "Pessoa Teste",
+      registros: [],
+    });
+    const doProfessor = await request(
+      "POST",
+      base,
+      { titulo: "Competir no estadual" },
+      professorToken,
+    );
+    expect(doProfessor.statusCode).toBe(201);
+    expect((await request("POST", base, { titulo: "Meta alheia" }, otherToken)).statusCode).toBe(
+      403,
+    );
+    expect(
+      (
+        await request(
+          "POST",
+          base,
+          { titulo: "Prazo vencido", prazo: shift(todaySP(), 0, -1) },
+          studentToken,
+        )
+      ).statusCode,
+    ).toBe(400);
+
+    const id = minha.json().id;
+    const evolucao = (body: Record<string, unknown>, token = studentToken) =>
+      request("POST", `${base}/${id}/registros`, body, token);
+    expect(
+      (await evolucao({ progresso: 40, nota: "Já quebro a postura dos iniciantes." })).json(),
+    ).toMatchObject({
+      progresso: 40,
+      status: "ativa",
+      registros: [{ progresso: 40, nota: "Já quebro a postura dos iniciantes." }],
+    });
+    expect((await evolucao({ progresso: 101 })).statusCode).toBe(400);
+    const concluida = (await evolucao({ progresso: 100 }, professorToken)).json();
+    expect(concluida).toMatchObject({ status: "concluida", progresso: 100 });
+    expect(concluida.concluida_em).not.toBeNull();
+    expect(concluida.registros.map((r: { progresso: number }) => r.progresso)).toEqual([100, 40]);
+    const encerrada = await evolucao({ progresso: 50 });
+    expect(encerrada.statusCode).toBe(409);
+    expect(encerrada.json().error.code).toBe("META_ENCERRADA");
+    const reaberta = await request("PATCH", `${base}/${id}`, { status: "ativa" }, studentToken);
+    expect(reaberta.json()).toMatchObject({ status: "ativa", concluida_em: null });
+
+    const lista = (await request("GET", base, undefined, professorToken)).json();
+    expect(lista).toHaveLength(2);
+    expect((await request("GET", base, undefined, otherToken)).statusCode).toBe(403);
+    expect((await databook()).json().resumo.metas_ativas).toBe(2);
+
+    await db.query(
+      "INSERT INTO metas (user_id, titulo) SELECT $1, 'Meta ' || g FROM generate_series(1, 18) g",
+      [student],
+    );
+    const limite = await request("POST", base, { titulo: "A vigésima primeira" }, studentToken);
+    expect(limite.statusCode).toBe(409);
+    expect(limite.json().error.code).toBe("LIMITE_METAS");
+  });
+
+  it("uploads videos straight to the bucket and confirms them", async () => {
+    const fuga = await tecnica("Fuga de quadril");
+    const declarar = (body: Record<string, unknown>, token = studentToken) =>
+      request("POST", "/databook/midias", body, token);
+    const envio = await declarar({
+      aluno_id: student,
+      tecnica_id: fuga,
+      titulo: "Minha fuga de quadril",
+      mime: "video/mp4",
+      tamanho: 2048,
+    });
+    expect(envio.statusCode).toBe(201);
+    const { midia_id, upload } = envio.json();
+    const url = new URL(upload.url);
+    expect(url.pathname).toMatch(
+      new RegExp(`^/bonsai-test/databook/${student}/[0-9a-f-]{36}\\.mp4$`),
+    );
+    expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;content-type;host");
+    expect(upload).toMatchObject({ method: "PUT", headers: { "Content-Type": "video/mp4" } });
+
+    // confirmar antes de o arquivo chegar
+    const cedo = await request(
+      "POST",
+      `/databook/midias/${midia_id}/confirmar`,
+      undefined,
+      studentToken,
+    );
+    expect(cedo.statusCode).toBe(409);
+    expect(cedo.json().error.code).toBe("ENVIO_INCOMPLETO");
+    // ainda não aparece na lista
+    expect(
+      (await request("GET", `/databook/alunos/${student}/midias`, undefined, studentToken)).json(),
+    ).toEqual([]);
+
+    await fetch(upload.url, {
+      method: "PUT",
+      headers: upload.headers,
+      body: Buffer.alloc(2048, 1),
+    });
+    // só quem enviou confirma
+    expect(
+      (await request("POST", `/databook/midias/${midia_id}/confirmar`, undefined, professorToken))
+        .statusCode,
+    ).toBe(404);
+    const pronta = await request(
+      "POST",
+      `/databook/midias/${midia_id}/confirmar`,
+      undefined,
+      studentToken,
+    );
+    expect(pronta.statusCode).toBe(200);
+    expect(pronta.json()).toMatchObject({
+      id: midia_id,
+      aluno_id: student,
+      titulo: "Minha fuga de quadril",
+      tamanho: 2048,
+      tecnica: { id: fuga, nome: "Fuga de quadril" },
+      feedback: null,
+    });
+    expect(pronta.json()).not.toHaveProperty("chave");
+    expect(new URL(pronta.json().url).searchParams.get("X-Amz-Expires")).toBe("3600");
+    const lista = (
+      await request("GET", `/databook/alunos/${student}/midias`, undefined, professorToken)
+    ).json();
+    expect(lista.map((m: { id: string }) => m.id)).toEqual([midia_id]);
+    expect(
+      (await request("GET", `/databook/alunos/${student}/midias`, undefined, otherToken))
+        .statusCode,
+    ).toBe(403);
+
+    // arquivo diferente do declarado: apagado do bucket e do banco
+    const trocado = (
+      await declarar({ aluno_id: student, titulo: "Outro", mime: "video/mp4", tamanho: 4096 })
+    ).json();
+    await fetch(trocado.upload.url, {
+      method: "PUT",
+      headers: trocado.upload.headers,
+      body: Buffer.alloc(100),
+    });
+    const recusado = await request(
+      "POST",
+      `/databook/midias/${trocado.midia_id}/confirmar`,
+      undefined,
+      studentToken,
+    );
+    expect(recusado.statusCode).toBe(400);
+    expect(recusado.json().error.code).toBe("ARQUIVO_DIFERENTE");
+    expect(objetos.has(new URL(trocado.upload.url).pathname)).toBe(false);
+    expect(await one(db, "SELECT 1 FROM midias WHERE id = $1", [trocado.midia_id])).toBeUndefined();
+
+    // permissões e validação do envio
+    for (const [body, token, status] of [
+      [{ aluno_id: null, titulo: "Demo", mime: "video/mp4", tamanho: 10 }, studentToken, 403],
+      [{ aluno_id: student, titulo: "Alheio", mime: "video/mp4", tamanho: 10 }, otherToken, 403],
+      [
+        { aluno_id: student, titulo: "Grande", mime: "video/mp4", tamanho: 100 * 1024 * 1024 + 1 },
+        studentToken,
+        400,
+      ],
+      [
+        { aluno_id: student, titulo: "AVI", mime: "video/x-msvideo", tamanho: 10 },
+        studentToken,
+        400,
+      ],
+    ] as const)
+      expect((await declarar(body, token)).statusCode, JSON.stringify(body)).toBe(status);
+
+    // demonstração da academia: a equipe envia, todos veem
+    const demo = (
+      await declarar(
+        {
+          aluno_id: null,
+          tecnica_id: fuga,
+          titulo: "Fuga de quadril (demonstração)",
+          mime: "video/webm",
+          tamanho: 64,
+        },
+        professorToken,
+      )
+    ).json();
+    await fetch(demo.upload.url, {
+      method: "PUT",
+      headers: demo.upload.headers,
+      body: Buffer.alloc(64),
+    });
+    await request("POST", `/databook/midias/${demo.midia_id}/confirmar`, undefined, professorToken);
+    const demos = (
+      await request("GET", `/databook/midias?tecnica_id=${fuga}`, undefined, studentToken)
+    ).json();
+    expect(demos.map((m: { id: string }) => m.id)).toEqual([demo.midia_id]);
+    const item = (await databook())
+      .json()
+      .curriculo.find((c: { tecnica: { id: string } }) => c.tecnica.id === fuga);
+    expect(item.videos).toBe(1);
+
+    // comentário do professor no vídeo do aluno
+    expect(
+      (
+        await request(
+          "PATCH",
+          `/databook/midias/${midia_id}/feedback`,
+          { feedback: "Boa!" },
+          studentToken,
+        )
+      ).statusCode,
+    ).toBe(403);
+    const comentado = await request(
+      "PATCH",
+      `/databook/midias/${midia_id}/feedback`,
+      { feedback: "Boa base; leve o quadril mais longe." },
+      professorToken,
+    );
+    expect(comentado.json()).toMatchObject({
+      feedback: "Boa base; leve o quadril mais longe.",
+      feedback_por_nome: "Pessoa Teste",
+    });
+    // demonstração não recebe comentário
+    expect(
+      (
+        await request(
+          "PATCH",
+          `/databook/midias/${demo.midia_id}/feedback`,
+          { feedback: "x" },
+          professorToken,
+        )
+      ).statusCode,
+    ).toBe(404);
+
+    // apagar: aluno só os próprios; some do bucket
+    const chave = new URL(upload.url).pathname;
+    expect(objetos.has(chave)).toBe(true);
+    expect(
+      (await request("DELETE", `/databook/midias/${midia_id}`, undefined, otherToken)).statusCode,
+    ).toBe(404);
+    expect(
+      (await request("DELETE", `/databook/midias/${demo.midia_id}`, undefined, studentToken))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await request("DELETE", `/databook/midias/${midia_id}`, undefined, studentToken)).statusCode,
+    ).toBe(204);
+    expect(objetos.has(chave)).toBe(false);
+    expect(
+      (await request("DELETE", `/databook/midias/${demo.midia_id}`, undefined, professorToken))
+        .statusCode,
+    ).toBe(204);
+  });
+
+  it("answers 503 for videos when the bucket is not configured, keeping the rest", async () => {
+    const { S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, ...semBucket } =
+      ambiente;
+    const semVideos = await buildApp(readConfig(semBucket), db, { logger: false, stream: false });
+    try {
+      const pedir = (method: HTTPMethods, path: string, body?: unknown) =>
+        semVideos.inject({
+          method,
+          url: `/api/v1${path}`,
+          headers: { origin, authorization: `Bearer ${studentToken}` },
+          ...(body !== undefined ? { payload: body as Record<string, unknown> } : {}),
+        });
+      expect((await pedir("GET", "/databook/config")).json()).toEqual({
+        trava_graduacao: false,
+        videos_disponiveis: false,
+      });
+      const envio = await pedir("POST", "/databook/midias", {
+        aluno_id: student,
+        titulo: "Sem bucket",
+        mime: "video/mp4",
+        tamanho: 10,
+      });
+      expect(envio.statusCode).toBe(503);
+      expect(envio.json().error.code).toBe("VIDEOS_INDISPONIVEIS");
+      expect((await pedir("GET", `/databook/alunos/${student}/midias`)).json()).toEqual([]);
+      expect((await pedir("GET", `/databook/alunos/${student}`)).statusCode).toBe(200);
+      // a CSP só libera o bucket quando ele existe
+      const csp = String(
+        (await pedir("GET", "/databook/config")).headers["content-security-policy"],
+      );
+      expect(csp).not.toContain("127.0.0.1");
+      expect(
+        String((await request("GET", "/databook/config")).headers["content-security-policy"]),
+      ).toContain(`connect-src 'self' ${ambiente.S3_ENDPOINT}`);
+    } finally {
+      await semVideos.close();
+    }
+  });
+
+  it("lets only the manager edit the curriculum", async () => {
+    const lista = await request(
+      "GET",
+      "/databook/tecnicas?modalidade=jiu_jitsu",
+      undefined,
+      professorToken,
+    );
+    expect(lista.statusCode).toBe(200);
+    const calcanhar = lista.json().find((t: { nome: string }) => t.nome === "Chave de calcanhar");
+    expect(calcanhar.requisitos).toEqual(
+      expect.arrayContaining([{ graduacao: "preta", tipo: "proibida" }]),
+    );
+    expect((await request("GET", "/databook/tecnicas", undefined, studentToken)).statusCode).toBe(
+      403,
+    );
+
+    const nova = {
+      modalidade: "boxe",
+      nome: "Teste Jab de direita",
+      categoria: "Golpes",
+      descricao: "Jab com o braço da frente.",
+      requisitos: [{ graduacao: "iniciante", tipo: "obrigatoria" }],
+    };
+    expect((await request("POST", "/databook/tecnicas", nova, professorToken)).statusCode).toBe(
+      403,
+    );
+    const criada = await request("POST", "/databook/tecnicas", nova);
+    expect(criada.statusCode).toBe(201);
+    expect(criada.json()).toMatchObject({ nome: "Teste Jab de direita", ativa: true, videos: 0 });
+    const repetida = await request("POST", "/databook/tecnicas", {
+      ...nova,
+      nome: "TESTE JAB DE DIREITA",
+    });
+    expect(repetida.statusCode).toBe(409);
+    expect(repetida.json().error.code).toBe("TECNICA_JA_EXISTE");
+    for (const requisitos of [
+      [{ graduacao: "azul", tipo: "obrigatoria" }], // faixa não vale no boxe
+      [
+        { graduacao: "iniciante", tipo: "obrigatoria" },
+        { graduacao: "iniciante", tipo: "proibida" },
+      ],
+    ])
+      expect(
+        (await request("POST", "/databook/tecnicas", { ...nova, nome: "Teste X", requisitos }))
+          .statusCode,
+      ).toBe(400);
+
+    // aluno de boxe iniciante passa a ver a técnica; desativada, some
+    await db.query(
+      "UPDATE aluno_profile SET modalidade = 'boxe', faixa = 'Iniciante', graduacao_nivel = 0, nivel = 'iniciante' WHERE user_id = $1",
+      [student],
+    );
+    const boxe = (await databook()).json();
+    expect(boxe.graduacao).toBe("iniciante");
+    expect(boxe.curriculo.map((c: { tecnica: { nome: string } }) => c.tecnica.nome)).toEqual([
+      "Teste Jab de direita",
+    ]);
+    const id = criada.json().id;
+    const editada = await request("PATCH", `/databook/tecnicas/${id}`, {
+      ativa: false,
+      requisitos: [{ graduacao: "intermediario", tipo: "recomendada" }],
+    });
+    expect(editada.json()).toMatchObject({
+      ativa: false,
+      requisitos: [{ graduacao: "intermediario", tipo: "recomendada" }],
+    });
+    expect((await databook()).json().curriculo).toEqual([]);
+    expect(
+      (await request("GET", "/databook/tecnicas?modalidade=boxe"))
+        .json()
+        .map((t: { id: string }) => t.id),
+    ).not.toContain(id);
+    expect(
+      (await request("GET", "/databook/tecnicas?modalidade=boxe&inativas=1"))
+        .json()
+        .map((t: { id: string }) => t.id),
+    ).toContain(id);
+    expect((await request("PATCH", `/databook/tecnicas/${id}`, {})).statusCode).toBe(400);
   });
 });

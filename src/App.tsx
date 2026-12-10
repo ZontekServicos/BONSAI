@@ -8,6 +8,7 @@ import {
   Wallet,
   ShoppingBag,
   ClipboardCheck,
+  BookOpenCheck,
   KeyRound,
   Eye,
   EyeOff,
@@ -38,6 +39,8 @@ import { Member } from "./components/Member";
 import { Loja } from "./components/Loja";
 import { Turmas } from "./components/Turmas";
 import { Campeonatos } from "./components/Campeonatos";
+import { DatabookAluno } from "./components/Databook";
+import { DatabookEquipe } from "./components/DatabookEquipe";
 import { AvisoCookies, LinksLegais, rotaLegal } from "./components/Consentimento";
 
 // Termos, Privacidade e Segurança: páginas públicas, carregadas só quando abertas.
@@ -319,6 +322,7 @@ type View =
   | "dashboard"
   | "loja"
   | "students"
+  | "databook"
   | "presence"
   | "turmas"
   | "campeonatos"
@@ -330,6 +334,7 @@ const items = [
   { id: "dashboard", label: "Visão geral", icon: LayoutDashboard },
   { id: "loja", label: "Loja", icon: StoreIcon },
   { id: "students", label: "Alunos", icon: Users },
+  { id: "databook", label: "Databook", icon: BookOpenCheck },
   { id: "presence", label: "Presença", icon: ClipboardCheck },
   { id: "turmas", label: "Turmas", icon: UsersRound },
   { id: "campeonatos", label: "Campeonatos", icon: Trophy },
@@ -343,6 +348,7 @@ const VIEWS: Record<UserRole, View[]> = {
   admin: [
     "dashboard",
     "students",
+    "databook",
     "presence",
     "turmas",
     "campeonatos",
@@ -351,8 +357,8 @@ const VIEWS: Record<UserRole, View[]> = {
     "cash",
     "password",
   ],
-  professor: ["students", "presence", "campeonatos", "finance", "password"],
-  aluno: ["dashboard", "loja", "campeonatos", "password"],
+  professor: ["students", "databook", "presence", "campeonatos", "finance", "password"],
+  aluno: ["dashboard", "databook", "loja", "campeonatos", "password"],
 };
 const ROLE_LABEL: Record<UserRole, string> = {
   admin: "Administrador",
@@ -472,7 +478,10 @@ function Painel() {
   const nav = items.filter((i) => allowed.includes(i.id));
   // Home do aluno: sem título de página; o logo do Bonsai e a carteirinha logo abaixo.
   const homeAluno = user.role === "aluno" && current === "dashboard";
-  const title = items.find((i) => i.id === current)?.label;
+  const title =
+    user.role === "aluno" && current === "databook"
+      ? "Meu Databook"
+      : items.find((i) => i.id === current)?.label;
   return (
     <div className="app">
       <button
@@ -499,7 +508,11 @@ function Painel() {
               }}
             >
               <i.icon size={19} />
-              {i.id === "dashboard" && user.role === "aluno" ? "Minha carteirinha" : i.label}
+              {user.role === "aluno" && i.id === "dashboard"
+                ? "Minha carteirinha"
+                : user.role === "aluno" && i.id === "databook"
+                  ? "Meu Databook"
+                  : i.label}
             </button>
           ))}
         </nav>
@@ -537,11 +550,15 @@ function Painel() {
                   <p>
                     {current === "loja"
                       ? "Equipamentos e produtos da academia. Pedido direto pelo WhatsApp."
-                      : current === "campeonatos"
+                      : current === "databook"
                         ? user.role === "aluno"
-                          ? "Competições abertas para a sua faixa e idade."
-                          : "Eventos, categorias e inscrições dos alunos."
-                        : SUBTITLE[user.role]}
+                          ? "Suas técnicas, treinos, metas e vídeos, rumo à próxima graduação."
+                          : "Técnicas validadas no tatame, currículo da academia e vídeos."
+                        : current === "campeonatos"
+                          ? user.role === "aluno"
+                            ? "Competições abertas para a sua faixa e idade."
+                            : "Eventos, categorias e inscrições dos alunos."
+                          : SUBTITLE[user.role]}
                   </p>
                 </div>
               </>
@@ -568,8 +585,14 @@ function Painel() {
           <Loja />
         ) : current === "campeonatos" ? (
           <Campeonatos role={user.role} />
+        ) : current === "databook" ? (
+          user.role === "aluno" ? (
+            <DatabookAluno alunoId={user.id} papel="aluno" podeEditarVideos={false} />
+          ) : (
+            <DatabookEquipe gestor={user.role === "admin"} />
+          )
         ) : user.role === "aluno" ? (
-          <Member />
+          <Member onDatabook={() => setView("databook")} />
         ) : (
           <>
             {current === "dashboard" && <Dashboard tick={tick} />}

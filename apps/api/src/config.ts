@@ -65,7 +65,32 @@ const envSchema = z
       .optional(),
     EVOLUTION_API_KEY: z.string().trim().min(1).optional(),
     EVOLUTION_INSTANCE: z.string().trim().min(1).max(100).optional(),
+    /**
+     * Bucket S3/R2 dos vídeos do Databook. Sem ele, o envio de vídeos
+     * responde 503 e o resto do Databook funciona normalmente.
+     * R2: S3_ENDPOINT=https://<conta>.r2.cloudflarestorage.com, S3_REGION=auto.
+     */
+    S3_ENDPOINT: z
+      .string()
+      .url()
+      .transform((v) => v.replace(/\/+$/, ""))
+      .optional(),
+    S3_REGION: z.string().trim().min(1).max(40).default("auto"),
+    S3_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, "S3_BUCKET: nome de bucket inválido")
+      .optional(),
+    S3_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
   })
+  .refine((v) => {
+    const s3 = [v.S3_ENDPOINT, v.S3_BUCKET, v.S3_ACCESS_KEY_ID, v.S3_SECRET_ACCESS_KEY];
+    return s3.every(Boolean) || !s3.some(Boolean);
+  }, "S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID e S3_SECRET_ACCESS_KEY vão juntas (ou nenhuma)")
+  .refine(
+    (v) => v.NODE_ENV !== "production" || !v.S3_ENDPOINT || v.S3_ENDPOINT.startsWith("https://"),
+    "S3_ENDPOINT precisa de HTTPS em produção",
+  )
   .refine((v) => v.JWT_ACCESS_SECRET !== v.JWT_QR_SECRET, "JWT secrets must differ")
   .refine(
     (v) =>

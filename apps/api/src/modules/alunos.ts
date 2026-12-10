@@ -53,6 +53,8 @@ function validarPromocao(
   return colunasGraduacao({ modalidade: "boxe", nivel: b.nivel_novo });
 }
 import { generateMonths, situacaoDoMes, situation } from "./billing.js";
+import { pendenciasDaGraduacao, travaLigada } from "./databook.js";
+import { graduacaoDoAluno } from "../../../../src/lib/databook.js";
 
 /** Dias de vencimento à frente que já contam como "vencendo em breve". */
 export const DIAS_VENCENDO = 7;
@@ -357,6 +359,8 @@ export function alunosRoutes(app: FastifyInstance, ctx: Context) {
         nivel_novo: nivelSchema.optional(),
         data_graduacao: date.optional(),
         observacao: text(2000).optional(),
+        // Trava do Databook ligada: só o gestor libera a troca sem o currículo completo.
+        ignorar_trava: z.boolean().optional(),
       }),
     },
     async (r, reply, b, _q, p) => {
@@ -368,6 +372,34 @@ export function alunosRoutes(app: FastifyInstance, ctx: Context) {
           await one(tx, "SELECT * FROM aluno_profile WHERE user_id=$1 FOR UPDATE", [p.id]),
         );
         const g = validarPromocao(old.modalidade, b);
+        // Trava do Databook: trocar de faixa/nível (não só de grau) exige as
+        // técnicas obrigatórias da graduação atual validadas pelo professor.
+        let observacao = b.observacao ?? null;
+        const atual = graduacaoDoAluno(old as Parameters<typeof graduacaoDoAluno>[0]);
+        const nova = graduacaoDoAluno({
+          modalidade: old.modalidade,
+          faixa: g.faixa,
+          nivel: g.nivel,
+        });
+        if (atual !== nova && (await travaLigada(tx))) {
+          const pendentes = await pendenciasDaGraduacao(tx, p.id, old.modalidade, atual);
+          if (pendentes.length) {
+            if (!(b.ignorar_trava && r.account.role === "admin"))
+              fail(
+                409,
+                "GRADUACAO_BLOQUEADA",
+                `Faltam ${pendentes.length} técnica(s) obrigatória(s) validada(s) no Databook.`,
+                { pendentes },
+              );
+            observacao = [
+              observacao,
+              `Liberada pelo gestor com ${pendentes.length} técnica(s) obrigatória(s) pendente(s) no Databook.`,
+            ]
+              .filter(Boolean)
+              .join(" ")
+              .slice(0, 2000);
+          }
+        }
         const row = await one(
           tx,
           `INSERT INTO graduacao_historico(user_id,modalidade,faixa_anterior,graduacao_anterior,faixa_nova,graduacao_nova,data_graduacao,promovido_por,observacao)
@@ -381,7 +413,7 @@ export function alunosRoutes(app: FastifyInstance, ctx: Context) {
             g.graduacao_nivel,
             b.data_graduacao ?? null,
             r.account.id,
-            b.observacao ?? null,
+            observacao,
           ],
         );
         await tx.query(

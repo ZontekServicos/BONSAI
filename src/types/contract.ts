@@ -683,3 +683,147 @@ export interface CampeonatoAluno extends CampeonatoBase {
     minha_inscricao: { id: UUID; status: InscricaoStatus; pago: boolean } | null;
   })[];
 }
+
+// ---------------------------------------------------------------------------
+// Databook do aluno (0013)
+// ---------------------------------------------------------------------------
+export type RequisitoTipo = "obrigatoria" | "recomendada" | "proibida";
+export type StatusProgresso = "estudando" | "dominado" | "validado";
+export type MetaStatus = "ativa" | "concluida" | "arquivada";
+
+export interface TecnicaResumo {
+  id: UUID;
+  nome: string;
+  categoria: string;
+  descricao: string | null;
+}
+
+/** GET /databook/tecnicas (equipe): o currículo com os requisitos por graduação. */
+export interface Tecnica extends TecnicaResumo {
+  modalidade: Modalidade;
+  ativa: boolean;
+  requisitos: { graduacao: string; tipo: RequisitoTipo }[];
+  /** Vídeos de demonstração prontos. */
+  videos: number;
+}
+
+export interface ProgressoTecnica {
+  status: StatusProgresso;
+  vezes_estudada: number;
+  ultimo_estudo: ISODate | null;
+  dominado_em: ISOTimestamp | null;
+  validado_em: ISOTimestamp | null;
+  validado_por_nome: string | null;
+  observacao_professor: string | null;
+}
+
+export interface ItemCurriculo {
+  tecnica: TecnicaResumo;
+  tipo: "obrigatoria" | "recomendada";
+  progresso: ProgressoTecnica | null;
+  /** Vídeos de demonstração prontos desta técnica. */
+  videos: number;
+}
+
+export interface DatabookResumo {
+  obrigatorias: number;
+  obrigatorias_validadas: number;
+  recomendadas: number;
+  recomendadas_validadas: number;
+  estudando: number;
+  aguardando_validacao: number;
+  /** Todas as obrigatórias da graduação atual validadas (sem obrigatórias = apto). */
+  apto_graduacao: boolean;
+  trava_graduacao: boolean;
+  presencas_30d: number;
+  treinos_30d: number;
+  rpe_medio_30d: number | null;
+  metas_ativas: number;
+}
+
+/** GET /databook/alunos/:id (equipe ou o próprio aluno). */
+export interface Databook {
+  aluno: Pick<User, "id" | "nome"> &
+    Pick<AlunoProfile, "foto_url" | "modalidade" | "faixa" | "graduacao_nivel" | "nivel">;
+  /** Chave do currículo (cor da faixa ou nível); null se a faixa não é reconhecida. */
+  graduacao: string | null;
+  curriculo: ItemCurriculo[];
+  /** Técnicas proibidas para a graduação atual (alerta de segurança). */
+  proibidas: TecnicaResumo[];
+  resumo: DatabookResumo;
+}
+
+export interface Treino {
+  id: UUID;
+  data: ISODate;
+  rpe: number;
+  duracao_min: number | null;
+  anotacoes: string | null;
+  tecnicas: { id: UUID; nome: string }[];
+  created_at: ISOTimestamp;
+}
+
+export interface MetaRegistro {
+  id: UUID;
+  progresso: number;
+  nota: string | null;
+  registrado_por_nome: string | null;
+  created_at: ISOTimestamp;
+}
+
+export interface Meta {
+  id: UUID;
+  titulo: string;
+  descricao: string | null;
+  tecnica: { id: UUID; nome: string } | null;
+  prazo: ISODate | null;
+  status: MetaStatus;
+  progresso: number;
+  criada_por_nome: string | null;
+  created_at: ISOTimestamp;
+  concluida_em: ISOTimestamp | null;
+  /** Evolução registrada, da mais recente para a mais antiga. */
+  registros: MetaRegistro[];
+}
+
+export interface Midia {
+  id: UUID;
+  /** null = demonstração da academia. */
+  aluno_id: UUID | null;
+  tecnica: { id: UUID; nome: string } | null;
+  titulo: string;
+  mime: string;
+  tamanho: number;
+  enviado_por_nome: string | null;
+  /** Link temporário (1 h) para tocar o vídeo. */
+  url: string;
+  feedback: string | null;
+  feedback_por_nome: string | null;
+  feedback_em: ISOTimestamp | null;
+  created_at: ISOTimestamp;
+}
+
+/** POST /databook/midias: o vídeo vai direto ao bucket por esta URL. */
+export interface EnvioMidia {
+  midia_id: UUID;
+  upload: { url: string; method: "PUT"; headers: Record<string, string> };
+}
+
+/** GET /databook/validacoes (equipe): fila "o aluno diz que domina". */
+export interface ValidacaoPendente {
+  aluno_id: UUID;
+  aluno_nome: string;
+  foto_url: string | null;
+  faixa: string;
+  tecnica_id: UUID;
+  tecnica_nome: string;
+  categoria: string;
+  dominado_em: ISOTimestamp;
+  vezes_estudada: number;
+}
+
+export interface DatabookConfig {
+  trava_graduacao: boolean;
+  /** Bucket de vídeos configurado no servidor. */
+  videos_disponiveis: boolean;
+}
