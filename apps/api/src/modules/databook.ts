@@ -934,8 +934,14 @@ export function databookRoutes(app: FastifyInstance, ctx: Context) {
           fail(403, "SEM_PERMISSAO", "Só a equipe envia demonstrações da academia.");
       } else staffOrSelf(r, b.aluno_id);
       const envio = await db.transaction(async (tx) => {
+        // Os limites são contados por aluno (30 vídeos) e por quem envia (3 em
+        // aberto): trava as duas contas antes de contar, senão pedidos simultâneos
+        // leem a mesma contagem e passam do limite. Um só comando, em ordem fixa
+        // de id, para dois envios cruzados nunca esperarem um pelo outro.
+        await tx.query("SELECT 1 FROM users WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE", [
+          [...new Set([r.account.id, b.aluno_id].filter(Boolean))],
+        ]);
         if (b.aluno_id) {
-          await tx.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [b.aluno_id]);
           const a = await perfil(tx, b.aluno_id);
           if (b.tecnica_id) await tecnicaDoAluno(tx, a, b.tecnica_id);
           const { n } = await one(tx, "SELECT count(*)::int AS n FROM midias WHERE aluno_id = $1", [

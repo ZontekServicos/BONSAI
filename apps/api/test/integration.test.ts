@@ -4546,6 +4546,65 @@ describe("student databook", () => {
     ).toBe(204);
   });
 
+  it("keeps the upload limits under concurrent requests", async () => {
+    const declarar = (body: Record<string, unknown>, token: string) =>
+      request("POST", "/databook/midias", body, token);
+    const video = { mime: "video/mp4", tamanho: 10 };
+
+    // professor dispara 9 envios ao mesmo tempo, misturando demonstrações e
+    // dois alunos diferentes: só 3 ficam em aberto, o resto recebe 429
+    const destinos = [null, student, other, null, student, other, null, student, other];
+    const respostas = await Promise.all(
+      destinos.map((aluno_id, i) =>
+        declarar({ ...video, aluno_id, titulo: `Envio ${i}` }, professorToken),
+      ),
+    );
+    const codigos = respostas.map((r) => r.statusCode).sort();
+    expect(codigos).toEqual([201, 201, 201, 429, 429, 429, 429, 429, 429]);
+    expect(
+      respostas
+        .filter((r) => r.statusCode === 429)
+        .every((r) => r.json().error.code === "MUITOS_ENVIOS"),
+    ).toBe(true);
+    expect(
+      await one(
+        db,
+        "SELECT count(*)::int AS n FROM midias WHERE enviado_por = $1 AND status = 'enviando'",
+        [professor],
+      ),
+    ).toEqual({ n: 3 });
+
+    // o aluno também: 6 envios simultâneos para si, só 3 abertos
+    const doAluno = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        declarar({ ...video, aluno_id: student, titulo: `Meu ${i}` }, studentToken),
+      ),
+    );
+    expect(doAluno.filter((r) => r.statusCode === 201)).toHaveLength(3);
+    expect(doAluno.filter((r) => r.statusCode === 429)).toHaveLength(3);
+
+    // limite de vídeos por aluno, também sob concorrência: com 28 no acervo,
+    // 3 envios simultâneos de remetentes diferentes deixam passar só 2
+    await db.query("DELETE FROM midias");
+    await db.query(
+      `INSERT INTO midias (chave, aluno_id, titulo, mime, tamanho, status, enviado_por)
+       SELECT 'databook/x/' || g || '.mp4', $1, 'Antigo ' || g, 'video/mp4', 10, 'pronta', $1
+         FROM generate_series(1, 28) g`,
+      [student],
+    );
+    const envios = await Promise.all(
+      [studentToken, professorToken, adminToken].map((token, i) =>
+        declarar({ ...video, aluno_id: student, titulo: `Acervo ${i}` }, token),
+      ),
+    );
+    const acervo = envios.map((r) => r.statusCode).sort();
+    expect(acervo).toEqual([201, 201, 409]);
+    expect(envios.find((r) => r.statusCode === 409)!.json().error.code).toBe("LIMITE_VIDEOS");
+    expect(
+      await one(db, "SELECT count(*)::int AS n FROM midias WHERE aluno_id = $1", [student]),
+    ).toEqual({ n: 30 });
+  });
+
   it("answers 503 for videos when the bucket is not configured, keeping the rest", async () => {
     const { S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, ...semBucket } =
       ambiente;
