@@ -21,6 +21,8 @@ import { lojaRoutes } from "./modules/loja.js";
 import { notificacoesRoutes } from "./modules/notificacoes.js";
 import { turmasRoutes } from "./modules/turmas.js";
 import { campeonatosRoutes } from "./modules/campeonatos.js";
+import { databookRoutes } from "./modules/databook.js";
+import { criarArmazenamento } from "./storage.js";
 import { migracoesPendentes } from "./migrations.js";
 import { FOTO_MAX_BYTES, FOTO_MIMES } from "../../../src/lib/imagem.js";
 import { presenceStream } from "./stream.js";
@@ -54,6 +56,7 @@ export async function buildApp(
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
   });
+  const bucket = [criarArmazenamento(config)?.origem].filter((o): o is string => Boolean(o));
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
@@ -62,7 +65,9 @@ export async function buildApp(
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com"],
         imgSrc: ["'self'", "data:"],
-        connectSrc: ["'self'"],
+        // Vídeos do Databook: o navegador envia e toca direto do bucket.
+        connectSrc: ["'self'", ...bucket],
+        mediaSrc: ["'self'", ...bucket],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
       },
@@ -101,6 +106,7 @@ export async function buildApp(
       uq_aluno_cpf: "CPF_JA_CADASTRADO",
       uq_turmas_nome_ativa: "TURMA_JA_EXISTE",
       uq_inscricao_viva: "JA_INSCRITO",
+      uq_tecnica_nome: "TECNICA_JA_EXISTE",
     };
     if (e.code === "23505")
       return reply.code(409).send({
@@ -173,6 +179,7 @@ export async function buildApp(
   notificacoesRoutes(app, ctx);
   turmasRoutes(app, ctx);
   campeonatosRoutes(app, ctx);
+  databookRoutes(app, ctx);
   if (options.stream !== false) presenceStream(app, ctx);
   if (config.SERVE_WEB) {
     await app.register(staticFiles, { root: resolve("dist"), prefix: "/", index: "index.html" });

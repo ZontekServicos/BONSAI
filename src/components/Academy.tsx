@@ -38,7 +38,8 @@ import {
 } from "./ui";
 import { LayoutGrid, List } from "lucide-react";
 import { GaleriaAlunos } from "./ElencoAlunos";
-import type { AlunoElenco } from "../types/contract";
+import { DatabookAluno } from "./Databook";
+import type { AlunoElenco, Databook } from "../types/contract";
 
 type VisaoAlunos = "cards" | "lista";
 const CHAVE_VISAO = "bonsai:alunos-visao";
@@ -540,6 +541,12 @@ function StudentDetail({
 }) {
   const r = useResource<Aluno>(`/alunos/${id}`);
   const h = useResource<GraduacaoHistorico[]>(`/alunos/${id}/graduacoes`);
+  const [revDatabook, setRevDatabook] = useState(0);
+  const dbk = useResource<Databook>(`/databook/alunos/${id}`, revDatabook);
+  const [databookAberto, setDatabookAberto] = useState(false);
+  const resumo = dbk.data?.resumo;
+  // Trava ligada e currículo incompleto: a troca de faixa/nível será recusada.
+  const travado = Boolean(resumo?.trava_graduacao && !resumo.apto_graduacao);
   const a = r.data;
   return (
     <>
@@ -596,7 +603,46 @@ function StudentDetail({
               />
             </Card>
           )}
+          <Card
+            title="Databook"
+            action={
+              <button
+                className="secondary"
+                onClick={() => {
+                  setDatabookAberto(!databookAberto);
+                  setRevDatabook((n) => n + 1);
+                }}
+              >
+                {databookAberto ? "Fechar Databook" : "Abrir Databook"}
+              </button>
+            }
+          >
+            {resumo && (
+              <p>
+                <strong>
+                  {resumo.obrigatorias_validadas}/{resumo.obrigatorias}
+                </strong>{" "}
+                técnicas obrigatórias validadas
+                {resumo.aguardando_validacao > 0 &&
+                  ` · ${resumo.aguardando_validacao} aguardando validação`}
+                {` · ${resumo.treinos_30d} treinos registrados em 30 dias`}
+              </p>
+            )}
+            {databookAberto && (
+              <div className="mt-5">
+                <DatabookAluno alunoId={id} papel="equipe" />
+              </div>
+            )}
+          </Card>
           <Card title="Registrar graduação">
+            {travado && resumo && (
+              <p className="notice">
+                Trava de graduação ligada: faltam{" "}
+                {resumo.obrigatorias - resumo.obrigatorias_validadas} técnica(s) obrigatória(s)
+                validada(s). Mudar o grau é permitido; trocar de faixa ou nível será recusado
+                {canManage ? ", a menos que você libere a exceção abaixo." : "."}
+              </p>
+            )}
             <Form
               key={a.perfil.modalidade}
               fields={[
@@ -622,6 +668,19 @@ function StudentDetail({
                     ]),
                 { name: "data_graduacao", label: "Data", type: "date", value: today() },
                 { name: "observacao", label: "Observação", required: false },
+                ...(travado && canManage
+                  ? [
+                      {
+                        name: "ignorar_trava",
+                        label: "Exceção à trava do Databook",
+                        value: "nao",
+                        options: [
+                          { value: "nao", label: "Não: exigir o currículo validado" },
+                          { value: "sim", label: "Sim: liberar esta troca (fica registrado)" },
+                        ],
+                      },
+                    ]
+                  : []),
               ]}
               onSubmit={async (b) => {
                 await api(`/alunos/${id}/graduacoes`, {
@@ -632,10 +691,12 @@ function StudentDetail({
                       ? { graduacao_nova: Number(b.graduacao_nova) }
                       : {}),
                     observacao: b.observacao || undefined,
+                    ignorar_trava: b.ignorar_trava === "sim" ? true : undefined,
                   },
                 });
                 r.reload();
                 h.reload();
+                setRevDatabook((n) => n + 1);
               }}
             />
             <Loading {...h} />
