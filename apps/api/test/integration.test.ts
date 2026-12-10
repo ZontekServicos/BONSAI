@@ -4010,6 +4010,35 @@ describe("student databook", () => {
       expect.arrayContaining(["Chave de calcanhar", "Chave de joelho"]),
     );
     expect(nomes(d.proibidas)).not.toContain("Chave de pé reta");
+    // proibida na branca, liberada na marrom (primeira graduação em que deixa de ser)
+    expect(d.proibidas.find((t: { nome: string }) => t.nome === "Chave de joelho")).toMatchObject({
+      libera_em: "marrom",
+    });
+    expect(
+      d.proibidas.find((t: { nome: string }) => t.nome === "Chave de calcanhar").libera_em,
+    ).toBeNull();
+
+    // trilha: graduações com currículo, em ordem; a atual igual ao checklist
+    type Etapa = {
+      graduacao: string;
+      posicao: string;
+      itens: { tecnica: { nome: string }; bloqueada: boolean; libera_em: string | null }[];
+    };
+    const trilha: Etapa[] = d.trilha;
+    expect(trilha.map((e) => [e.graduacao, e.posicao])).toEqual([
+      ["branca", "atual"],
+      ["azul", "futura"],
+      ["roxa", "futura"],
+      ["marrom", "futura"],
+      ["preta", "futura"],
+    ]);
+    expect(trilha[0].itens).toHaveLength(d.curriculo.length);
+    expect(trilha[0].itens.every((i) => !i.bloqueada)).toBe(true);
+    // na marrom, a chave de joelho aparece trancada para quem ainda é branca
+    expect(trilha[3].itens.find((i) => i.tecnica.nome === "Chave de joelho")).toMatchObject({
+      bloqueada: true,
+      libera_em: "marrom",
+    });
 
     // equipe lê; outro aluno e anônimo, não
     expect((await databook(professorToken)).statusCode).toBe(200);
@@ -4029,12 +4058,20 @@ describe("student databook", () => {
     expect(marrom.curriculo.map((c: { tecnica: { nome: string } }) => c.tecnica.nome)).toContain(
       "Chave de joelho",
     );
+    expect(marrom.trilha.map((e: Etapa) => [e.graduacao, e.posicao])).toEqual([
+      ["branca", "anterior"],
+      ["azul", "anterior"],
+      ["roxa", "anterior"],
+      ["marrom", "atual"],
+      ["preta", "futura"],
+    ]);
     // faixa em texto não reconhecido: Databook vazio, sem erro
     await faixa(student, "Faixa sei-la");
     expect((await databook()).json()).toMatchObject({
       graduacao: null,
       curriculo: [],
       proibidas: [],
+      trilha: [],
     });
   });
 
