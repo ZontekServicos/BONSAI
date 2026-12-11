@@ -22,7 +22,7 @@ const SINAL: Record<SituacaoElenco, { cor: string; texto: string }> = {
   em_dia: { cor: "bg-accent", texto: "Mensalidade em dia" },
   vencendo: { cor: "bg-warning", texto: "Mensalidade vencendo em breve" },
   inadimplente: {
-    cor: "bg-primary shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-primary)_25%,transparent)]",
+    cor: "bg-danger shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-danger)_25%,transparent)]",
     texto: "Inadimplente",
   },
 };
@@ -182,7 +182,7 @@ export function AlunoCard({
       {/* empurra a ação para o pé da carta: cartas da mesma linha alinham o botão */}
       <span aria-hidden="true" className="min-h-5 flex-1" />
       {erro && (
-        <p role="alert" className="mb-3 w-full text-xs text-primary-soft">
+        <p role="alert" className="mb-3 w-full text-xs text-danger">
           {erro}
         </p>
       )}

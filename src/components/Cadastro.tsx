@@ -202,7 +202,7 @@ function Campo({
       {children}
       {hint && !erro && <small className="text-xs text-text-muted">{hint}</small>}
       {erro && (
-        <small role="alert" className="text-xs font-semibold text-primary-soft">
+        <small role="alert" className="text-xs font-semibold text-danger">
           {erro}
         </small>
       )}
@@ -251,7 +251,7 @@ function Escolha({
         ))}
       </div>
       {erro && (
-        <small role="alert" className="text-xs font-semibold text-primary-soft">
+        <small role="alert" className="text-xs font-semibold text-danger">
           {erro}
         </small>
       )}
@@ -304,13 +304,13 @@ function Aviso({
         <Icon
           size={44}
           aria-hidden="true"
-          className={`mx-auto ${icone === "ok" ? "text-success" : "text-primary-soft"}`}
+          className={`mx-auto ${icone === "ok" ? "text-success" : "text-danger"}`}
         />
         <h1 className="mt-4 font-display text-4xl font-black uppercase italic">{titulo}</h1>
         <p className="mx-auto mt-3 max-w-md text-base text-text-muted">{texto}</p>
         <a
           href="/"
-          className="mt-8 inline-flex h-12 items-center justify-center rounded-xl btn-cta px-8 font-bold text-text-main transition focus-visible:outline-primary"
+          className="mt-8 inline-flex h-12 items-center justify-center rounded-xl btn-cta px-8 font-bold text-on-primary transition focus-visible:outline-primary"
         >
           Ir para o login
         </a>
@@ -623,7 +623,7 @@ function Stepper({
                 </select>
               </Campo>
               {menor && (
-                <p className="rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm sm:col-span-2">
+                <p className="rounded-xl border border-danger/60 bg-danger/15 px-4 py-3 text-sm sm:col-span-2">
                   Menor de {MAIORIDADE} anos: a próxima etapa pede os dados do responsável legal,
                   que também assina o termo.
                 </p>
@@ -825,7 +825,7 @@ function Stepper({
                   {err("termos.aceito") && (
                     <small
                       role="alert"
-                      className="mt-1 block text-xs font-semibold text-primary-soft"
+                      className="mt-1 block text-xs font-semibold text-danger"
                     >
                       {err("termos.aceito")}
                     </small>
@@ -834,7 +834,7 @@ function Stepper({
               </label>
               <Escolha
                 name="imagem"
-                label="Autoriza o uso de imagem e voz para divulgação do CT Bonsai Jiu-Jitsu Fight?"
+                label="Autoriza o uso de imagem e voz para divulgação da Jiu Jitsu Escola?"
                 value={f.termos.autoriza_uso_imagem}
                 onChange={set("termos", "autoriza_uso_imagem")}
                 opcoes={[
@@ -861,7 +861,7 @@ function Stepper({
         {falha && (
           <p
             role="alert"
-            className="mt-5 rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm"
+            className="mt-5 rounded-xl border border-danger/60 bg-danger/15 px-4 py-3 text-sm"
           >
             {falha}
           </p>
@@ -879,7 +879,7 @@ function Stepper({
           <button
             type="submit"
             disabled={enviando}
-            className="inline-flex h-12 min-w-0 items-center justify-center gap-2 rounded-xl btn-cta px-5 font-bold text-text-main transition focus-visible:outline-primary sm:px-7"
+            className="inline-flex h-12 min-w-0 items-center justify-center gap-2 rounded-xl btn-cta px-5 font-bold text-on-primary transition focus-visible:outline-primary sm:px-7"
           >
             {enviando ? (
               <>

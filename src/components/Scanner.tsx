@@ -75,7 +75,7 @@ export function BotaoScanner({ onCheckIn }: { onCheckIn?: (r: CheckInResultado) 
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition focus-visible:outline-primary sm:w-auto"
+        className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-xl btn-cta px-6 text-base font-bold text-on-primary transition focus-visible:outline-primary sm:w-auto"
       >
         <ScanLine size={22} aria-hidden="true" /> Escanear carteirinha
       </button>
@@ -239,7 +239,7 @@ function ScannerModal({
               role="alert"
               className="absolute inset-0 grid place-content-center gap-3 p-6 text-center"
             >
-              <CameraOff size={36} className="mx-auto text-primary-soft" aria-hidden="true" />
+              <CameraOff size={36} className="mx-auto text-danger" aria-hidden="true" />
               <p className="text-sm">{falhaCamera}</p>
             </div>
           )}
@@ -276,10 +276,10 @@ function ScannerModal({
             </div>
           )}
           {leitura.tipo === "erro" && (
-            <div className="flex items-start gap-3 rounded-2xl border border-l-4 border-border border-l-primary bg-primary-strong/15 p-3">
+            <div className="flex items-start gap-3 rounded-2xl border border-l-4 border-border border-l-danger bg-danger/15 p-3">
               <CircleAlert
                 size={22}
-                className="mt-0.5 shrink-0 text-primary-soft"
+                className="mt-0.5 shrink-0 text-danger"
                 aria-hidden="true"
               />
               <div className="min-w-0">

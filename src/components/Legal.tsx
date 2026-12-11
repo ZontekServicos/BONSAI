@@ -17,7 +17,7 @@ import {
  * VERSAO. Revisão jurídica recomendada antes de publicar.
  */
 const VERSAO = "novembro de 2026";
-const CONTROLADOR = "Bonsai Jiu Jitsu Fight";
+const CONTROLADOR = "Jiu Jitsu Escola";
 function Contato() {
   if (!CONTATO_PRIVACIDADE)
     return <>pela recepção da academia, pessoalmente ou pelos canais oficiais de atendimento</>;
@@ -353,7 +353,7 @@ export default function DocumentoLegal({ rota }: { rota: RotaLegal }) {
   const titulo = DOCUMENTOS_LEGAIS[rota];
   const Conteudo = CONTEUDO[rota];
   useEffect(() => {
-    document.title = `${titulo} · Bonsai`;
+    document.title = `${titulo} · Jiu Jitsu Escola`;
     // Âncora (#cookies) depois do conteúdo montado: o carregamento lazy perde o salto nativo.
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, [titulo]);

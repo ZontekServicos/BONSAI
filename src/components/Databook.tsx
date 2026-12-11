@@ -339,13 +339,13 @@ function Proibidas({ d }: { d: Databook }) {
   return (
     <section
       aria-labelledby="titulo-proibidas"
-      className="rounded-2xl border border-primary/45 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-primary)_12%,transparent),transparent_60%)] p-6 shadow-[inset_3px_0_0_var(--color-primary)] backdrop-blur-md"
+      className="rounded-2xl border border-danger/45 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-danger)_12%,transparent),transparent_60%)] p-6 shadow-[inset_3px_0_0_var(--color-danger)] backdrop-blur-md"
     >
       <h2
         id="titulo-proibidas"
         className="flex items-center gap-2.5 font-display text-2xl font-black tracking-tight uppercase"
       >
-        <ShieldAlert size={22} className="text-primary-soft" aria-hidden="true" />
+        <ShieldAlert size={22} className="text-danger" aria-hidden="true" />
         Atenção: proibidas na sua graduação
       </h2>
       <p className="mt-1.5 text-sm font-light text-text-muted">
@@ -356,7 +356,7 @@ function Proibidas({ d }: { d: Databook }) {
           <li
             key={t.id}
             title={t.descricao ?? undefined}
-            className="rounded-full border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-bold text-text-main"
+            className="rounded-full border border-danger/35 bg-danger/10 px-3 py-1.5 text-xs font-bold text-text-main"
           >
             {t.nome}
             {t.libera_em && (
@@ -478,7 +478,7 @@ function EtapaFaixa({
   const rotulo = rotuloGraduacao(d.aluno.modalidade, e.graduacao);
 
   const selo = atual ? (
-    <span className="rounded-full bg-primary-strong px-2.5 py-0.5 text-[10px] font-extrabold tracking-[0.14em] text-accent uppercase">
+    <span className="rounded-full bg-primary-strong px-2.5 py-0.5 text-[10px] font-extrabold tracking-[0.14em] text-on-primary uppercase">
       Atual
     </span>
   ) : futura ? (
@@ -890,7 +890,7 @@ function TecnicaLinha({
         </p>
       )}
       {erro && (
-        <p role="alert" className="mt-3 text-sm text-primary-soft">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {erro}
         </p>
       )}
@@ -1205,7 +1205,7 @@ function NovoTreino({ d, onCriado }: { d: Databook; onCriado: () => void }) {
           <textarea name="anotacoes" rows={3} maxLength={2000} className={CAMPO} />
         </label>
         {erro && (
-          <p role="alert" className="text-sm text-primary-soft">
+          <p role="alert" className="text-sm text-danger">
             {erro}
           </p>
         )}
@@ -1329,7 +1329,7 @@ function NovaMeta({
           <textarea name="descricao" rows={2} maxLength={1000} className={CAMPO} />
         </label>
         {erro && (
-          <p role="alert" className="text-sm text-primary-soft">
+          <p role="alert" className="text-sm text-danger">
             {erro}
           </p>
         )}
@@ -1491,7 +1491,7 @@ function CartaoMeta({ m, alunoId, onMudou }: { m: Meta; alunoId: string; onMudou
         </div>
       )}
       {erro && (
-        <p role="alert" className="mt-3 text-sm text-primary-soft">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {erro}
         </p>
       )}
@@ -1627,7 +1627,7 @@ export function EnviarVideo({
         </div>
       )}
       {erro && (
-        <p role="alert" className="flex items-start gap-2 text-sm text-primary-soft">
+        <p role="alert" className="flex items-start gap-2 text-sm text-danger">
           <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {erro}
         </p>
       )}
@@ -1786,7 +1786,7 @@ function VideoComFeedback({
         </button>
       </div>
       {erro && (
-        <p role="alert" className="mt-2 text-sm text-primary-soft">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {erro}
         </p>
       )}

@@ -34,6 +34,7 @@ import {
 } from "./ui";
 import { MODALIDADE_COM_FAIXA } from "../types/contract";
 import { FaixaVisual, legendaGrau } from "./Faixa";
+import { Emblema, Simbolo } from "./Logo";
 
 export function Member({ onDatabook }: { onDatabook?: () => void }) {
   const [revision, setRevision] = useState(0);
@@ -122,8 +123,16 @@ export function Member({ onDatabook }: { onDatabook?: () => void }) {
         <Notice error={cardError} />
         {profile.data && (
           <section className="member @container">
+            {/* Marca d'água: o símbolo da escola, grande e quase transparente */}
+            <Simbolo
+              monocromo
+              className="pointer-events-none absolute top-1/2 -right-[12%] -z-10 w-[78%] max-w-[34rem] -translate-y-1/2 text-primary opacity-[0.07]"
+            />
             <div className="member-top">
-              <strong>BONSAI JIU JITSU</strong>
+              <strong>
+                <Emblema className="size-6" />
+                JIU JITSU ESCOLA
+              </strong>
               <span>MEMBRO OFICIAL</span>
             </div>
             {/*
@@ -146,7 +155,7 @@ export function Member({ onDatabook }: { onDatabook?: () => void }) {
                       foto={profile.data.perfil.foto_url}
                       className="size-full"
                     />
-                    <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-tl-lg bg-primary-strong text-text-main">
+                    <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-tl-lg bg-primary-strong text-on-primary">
                       <Camera size={13} aria-hidden="true" />
                     </span>
                   </button>
@@ -303,7 +312,7 @@ function MesAtual({ m }: { m: MensalidadeAtual }) {
     <section
       aria-label="Mensalidade do mês atual"
       className={`mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl border border-l-4 border-border bg-surface-raised px-4 py-4 ${
-        pago ? "border-l-success" : "border-l-primary"
+        pago ? "border-l-success" : "border-l-danger"
       }`}
     >
       <div className="min-w-0">
@@ -383,7 +392,7 @@ function QrCarteirinha({ token, bloqueada }: { token?: string; bloqueada: boolea
       >
         {bloqueada ? (
           <span className="grid justify-items-center gap-2">
-            <LockKeyhole size={28} aria-hidden="true" className="text-primary-soft" />
+            <LockKeyhole size={28} aria-hidden="true" className="text-danger" />
             QR indisponível enquanto houver pendência
           </span>
         ) : (
@@ -418,7 +427,7 @@ const IMC_COR: Record<Exclude<ImcClassificacao, "menor_de_idade">, string> = {
   abaixo_do_peso: "border-border-strong text-text-main",
   normal: "border-success/50 bg-success/15 text-success",
   sobrepeso: "border-border-strong text-text-main",
-  obesidade: "border-primary/60 bg-primary-strong/15 text-primary-soft",
+  obesidade: "border-danger/60 bg-danger/15 text-danger",
 };
 const umaCasa = (v: number) =>
   v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

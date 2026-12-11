@@ -172,7 +172,7 @@ export function Chamada({
       {resultado?.alerta && (
         <p
           role="alert"
-          className="mt-3 rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm text-text-main"
+          className="mt-3 rounded-xl border border-danger/60 bg-danger/15 px-4 py-3 text-sm text-text-main"
         >
           {resultado.alerta}
         </p>
@@ -242,7 +242,7 @@ export function Chamada({
                         <CheckCircle2 size={14} aria-hidden="true" /> Presente
                       </span>
                     ) : bloqueado ? (
-                      <span className="shrink-0 text-xs font-bold text-primary-soft">
+                      <span className="shrink-0 text-xs font-bold text-danger">
                         Bloqueado · {labels[a.status]}
                       </span>
                     ) : null}
@@ -255,7 +255,7 @@ export function Chamada({
             type="button"
             onClick={() => void registrar()}
             disabled={!marcados.length || enviando}
-            className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl btn-cta px-6 text-sm font-bold text-text-main transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl btn-cta px-6 text-sm font-bold text-on-primary transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {enviando ? (
               <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />

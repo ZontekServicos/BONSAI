@@ -187,7 +187,7 @@ function ItemFila({
         />
       )}
       {erro && (
-        <p role="alert" className="mt-3 text-sm text-primary-soft">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {erro}
         </p>
       )}
@@ -201,7 +201,7 @@ function ItemFila({
 const TIPO_SELO: Record<RequisitoTipo, string> = {
   obrigatoria: "border-accent bg-accent text-secondary",
   recomendada: "border-accent/30 text-text-main",
-  proibida: "border-primary/50 bg-primary/15 text-text-main",
+  proibida: "border-danger/50 bg-danger/15 text-text-main",
 };
 
 function Curriculo({ gestor }: { gestor: boolean }) {
@@ -541,7 +541,7 @@ function EditorTecnica({
         </label>
       )}
       {erro && (
-        <p role="alert" className="text-sm text-primary-soft">
+        <p role="alert" className="text-sm text-danger">
           {erro}
         </p>
       )}

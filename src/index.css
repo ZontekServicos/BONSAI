@@ -1,33 +1,50 @@
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700;800;900&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&display=swap");
 @import "tailwindcss";
 
 /* =====================================================================
-   Identidade BONSAI — Jiu Jitsu Fight · paleta semântica (Tailwind 4)
+   Identidade Jiu Jitsu Escola · paleta semântica (Tailwind 4)
    Cada --color-X gera utilitários: bg-X, text-X, border-X, ring-X, X/40…
    No CSS legado, use var(--color-X). NUNCA use hex fora deste bloco.
    Contrastes medidos (WCAG 2.2): AA = 4,5:1 texto normal · 3:1 texto
    grande (≥ 18,66px bold) e componentes de interface.
    ===================================================================== */
 @theme {
-  /* Paleta oficial */
-  --color-primary: #ff0000; /* ação/destaque · sobre background: 5,3:1 ✓ */
+  /* Marca Jiu Jitsu Escola: preto profundo e ouro (bg-escola-canvas, text-escola-gold…) */
+  --color-escola-canvas: #0a0a0a; /* fundo principal */
+  --color-escola-surface: #1a1a1a; /* cards, inputs, modais */
+  --color-escola-border: #27272a; /* bordas e divisores */
+  --color-escola-gold: #d4af37; /* ouro padrão: 9,9:1 no canvas */
+  --color-escola-gold-light: #e5c76b; /* hover, estados ativos */
+  --color-escola-gold-dark: #b8860b; /* sombras, base dos botões */
+  --color-escola-white: #ffffff;
+  --color-escola-muted: #a1a1aa; /* 7,8:1 no canvas · 6,9:1 na surface */
+  /* Três faces do símbolo (hexágono): grafite, musgo e cinza claro */
+  --color-escola-simbolo-escuro: #2d3134;
+  --color-escola-simbolo-medio: #454a44;
+  --color-escola-simbolo-claro: #8a8c7f;
+
+  /* Papéis semânticos (o resto do app usa estes) */
+  --color-primary: #d4af37; /* ouro: ação/destaque */
   --color-secondary: #000000;
   --color-accent: #ffffff;
-  --color-background: #0e0e0e; /* canvas: preto fosco, menos fadiga que #000 */
-  --color-surface: #1a1a1a; /* cards, sidebar, modais */
-  --color-text-main: #ffffff; /* 21:1 no background · 17,4:1 na surface */
-  --color-text-muted: #d1d5db; /* texto de apoio: 13:1 no background · 11,6:1 na surface */
-  --color-text-subtle: #9ca3af; /* rótulos miúdos (cabeçalho de tabela, seções): 6,8:1 na surface */
+  --color-background: #0a0a0a;
+  --color-surface: #1a1a1a;
+  --color-text-main: #ffffff; /* 19,8:1 no background · 17,4:1 na surface */
+  --color-text-muted: #a1a1aa; /* texto de apoio: 6,9:1 na surface */
+  --color-text-subtle: #8f8f99; /* rótulos miúdos: 5,4:1 na surface */
 
-  /* Derivadas — existem só porque a paleta oficial reprova nestes usos */
-  --color-primary-strong: #d10000; /* fundo de botão com texto branco: 5,7:1 ✓ (#FF0000 dá 4,0:1 ✗) */
-  --color-primary-deep: #a30000; /* base do degradê dos botões: 8,2:1 com branco */
-  --color-primary-soft: #ff3b3b; /* texto vermelho pequeno em surface: 4,9:1 ✓ (#FF0000 dá 4,35:1 ✗) */
+  /* Derivadas */
+  --color-primary-strong: #d4af37; /* fundo de botão: texto on-primary 9,9:1 ✓ */
+  --color-primary-deep: #b8860b; /* base do degradê dos botões: 6,8:1 com on-primary */
+  --color-primary-soft: #e5c76b; /* ouro em texto pequeno na surface: 10,4:1 ✓ */
+  --color-on-primary: #0a0a0a; /* texto sobre ouro (branco sobre ouro daria 2,1:1 ✗) */
+  --color-danger: #ff4d4d; /* erros, alertas e proibidas: 5,3:1 na surface ✓ */
+  --color-danger-strong: #c81e1e; /* fundo destrutivo com texto branco: 5,9:1 ✓ */
   --color-surface-raised: #242424; /* inputs, hover */
-  --color-border: #2b2b2b; /* divisórias decorativas: discretas de propósito */
+  --color-border: #27272a; /* divisórias decorativas */
   --color-border-strong: #6b6b6b; /* contorno de controles: 3,3:1 na surface ✓ (WCAG 1.4.11) */
-  --color-success: #f5f5f5; /* "em dia"/confirmado: branco, a identidade é só preto, vermelho e branco */
-  --color-warning: #facc15; /* "vencendo em breve" na galeria de alunos: 11,6:1 na surface */
+  --color-success: #f5f5f5; /* "em dia"/confirmado */
+  --color-warning: #facc15; /* "vencendo em breve": 11,6:1 na surface */
 
   /* Faixas de Jiu-Jitsu (carteirinha). Contraste da cor contra a surface
      (#1a1a1a, WCAG 1.4.11 pede 3:1); toda faixa ainda tem contorno
@@ -49,7 +66,10 @@
   --color-faixa-ponteira-preta: #c8102e;
   --color-faixa-grau: #ffffff; /* fita branca sobre a ponteira: 18,9:1 e 5,9:1 */
 
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Montserrat", "Inter", sans-serif; /* títulos em caixa alta, peso de bloco */
+  --shadow-gold-glow: 0 0 15px -3px
+    color-mix(in srgb, var(--color-escola-gold) 30%, transparent);
   --animate-alert-in: alert-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
   /* Entrada em cascata: fade + leve subida. "backwards" (e não "both") devolve o
      transform ao elemento quando termina, para o hover voltar a funcionar. */
@@ -77,10 +97,10 @@
   }
 }
 
-/* Botão de ação principal: vermelho com degradê sutil, brilho interno e
+/* Botão de ação principal: ouro com degradê sutil, brilho interno e
    leve escala no hover. Uso: className="btn-cta rounded-xl …" */
 @utility btn-cta {
-  color: var(--color-text-main);
+  color: var(--color-on-primary);
   background: linear-gradient(180deg, var(--color-primary-strong), var(--color-primary-deep));
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--color-accent) 18%, transparent),
@@ -122,7 +142,7 @@
   backdrop-filter: blur(18px) saturate(140%);
 }
 
-/* Halo vermelho de foco (inputs, buscas, botões) */
+/* Halo dourado de foco (inputs, buscas, botões) */
 @utility halo-focus {
   border-color: var(--color-primary);
   box-shadow:
@@ -134,7 +154,7 @@
 @custom-variant short (@media (max-height: 720px));
 
 :root {
-  font-family: "Archivo", sans-serif;
+  font-family: var(--font-sans);
   color: var(--color-text-main);
   background: var(--color-background);
   font-synthesis: none;
@@ -195,7 +215,7 @@
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
-/* Todo campo: borda fina clara que vira vermelha no foco */
+/* Todo campo: borda fina clara que vira dourada no foco */
 .workspace-body :is(input, select, textarea):focus-visible,
 .card-head > :is(input, select):focus-visible,
 .modal-fields :is(input, select, textarea):focus-visible,
@@ -225,9 +245,9 @@
 .notice {
   padding: 12px 14px;
   margin: 12px 0;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent);
   border-left-width: 3px;
-  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
   border-radius: 12px;
 }
 .cell-note {
@@ -282,7 +302,7 @@
   display: block;
   margin-top: 15px;
   font:
-    700 40px "Barlow Condensed",
+    700 40px var(--font-display),
     sans-serif;
 }
 .metric > span {
@@ -330,7 +350,7 @@
   padding: 0 21px;
   border: 0;
   border-radius: 12px;
-  color: var(--color-text-main);
+  color: var(--color-on-primary);
   background: linear-gradient(180deg, var(--color-primary-strong), var(--color-primary-deep));
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--color-accent) 18%, transparent),
@@ -361,7 +381,7 @@
 
 .error {
   margin: -5px 0;
-  color: var(--color-primary-soft);
+  color: var(--color-danger);
   font-size: 12px;
 }
 .app {
@@ -425,7 +445,7 @@
   background: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
 .sidebar nav button.active {
-  color: var(--color-text-main);
+  color: var(--color-on-primary);
   background: linear-gradient(180deg, var(--color-primary-strong), var(--color-primary-deep));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
@@ -495,7 +515,8 @@
 }
 .page-header h1 {
   margin: 0 0 5px;
-  font: 800 clamp(32px, 4vw, 45px)/0.95 "Barlow Condensed";
+  /* Montserrat é larga: no celular o título encolhe para caber ("MENSALIDADES" em 320px) */
+  font: 800 clamp(19px, 2.8vw + 10px, 42px)/1 var(--font-display);
   letter-spacing: -0.03em;
   text-transform: uppercase;
 }
@@ -528,6 +549,7 @@
 }
 .metric {
   position: relative;
+  container-type: inline-size;
   min-height: 181px;
   overflow: hidden;
   padding: 25px;
@@ -544,19 +566,19 @@
     transform: scale(1.02);
   }
 }
-/* Indicador que pede ação (ex.: inadimplentes > 0): filete e rótulo vermelhos */
+/* Indicador que pede ação (ex.: inadimplentes > 0): filete e rótulo em vermelho de alerta */
 .metric.alert {
-  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
 }
 .metric.alert::before {
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: linear-gradient(90deg, var(--color-primary-strong), var(--color-primary));
+  background: linear-gradient(90deg, var(--color-danger-strong), var(--color-danger));
   content: "";
 }
 .metric.alert > span {
-  color: var(--color-primary-soft);
+  color: var(--color-danger);
 }
 .metric i {
   position: absolute;
@@ -579,11 +601,14 @@
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+/* Escala pela largura do card (Montserrat é larga): "R$ 12.345,00" cabe
+   numa linha; se não couber, quebra só no espaço, nunca no meio do número. */
 .metric > strong {
   display: block;
   margin-top: 15px;
-  font: 800 clamp(34px, 9vw, 49px)/1 "Barlow Condensed";
-  overflow-wrap: anywhere;
+  font: 800 clamp(26px, 11cqi, 46px)/1.05 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 .metric > p {
   margin-top: 13px;
@@ -640,7 +665,7 @@
 }
 .card-head h2 {
   margin: 4px 0 0;
-  font: 800 25px "Barlow Condensed";
+  font: 800 25px var(--font-display);
   text-transform: uppercase;
 }
 .search {
@@ -794,7 +819,7 @@ tbody tr:hover {
 .attend:hover,
 .attend.done {
   border-color: var(--color-primary);
-  color: var(--color-text-main);
+  color: var(--color-on-primary);
   background: var(--color-primary-strong);
 }
 .empty {
@@ -846,13 +871,13 @@ tbody tr:hover {
 }
 /* Pendente / atrasado / inadimplente: vermelho */
 .status.alert {
-  border-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 70%, transparent);
   color: var(--color-text-main);
-  background: color-mix(in srgb, var(--color-primary-strong) 22%, transparent);
+  background: color-mix(in srgb, var(--color-danger-strong) 22%, transparent);
 }
 .status.alert:before {
-  background: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 25%, transparent);
+  background: var(--color-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 25%, transparent);
 }
 .status:before {
   width: 6px;
@@ -913,26 +938,47 @@ tbody tr:hover {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
   gap: 20px;
 }
+/* Carteirinha no padrão da marca: preto profundo, ouro nos detalhes e o
+   símbolo hexagonal como marca d'água ao fundo. */
 .member {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   min-height: 350px;
   padding: 30px;
-  border: 1px solid var(--color-border);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 32%, transparent);
   border-radius: 20px;
   color: var(--color-text-main);
   background:
-    linear-gradient(
-      145deg,
-      transparent 50%,
-      color-mix(in srgb, var(--color-primary) 10%, transparent)
+    radial-gradient(
+      120% 85% at 100% 0%,
+      color-mix(in srgb, var(--color-primary) 13%, transparent),
+      transparent 62%
     ),
-    var(--color-surface);
+    var(--color-escola-canvas);
   box-shadow:
     inset 0 0 18px color-mix(in srgb, var(--color-secondary) 70%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 4%, transparent),
     0 0 30px color-mix(in srgb, var(--color-primary) 18%, transparent),
     0 20px 50px color-mix(in srgb, var(--color-secondary) 50%, transparent);
+}
+/* Filete de ouro no topo, como o acabamento de um cartão físico */
+.member::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--color-escola-gold-dark),
+    var(--color-escola-gold-light) 50%,
+    var(--color-escola-gold-dark)
+  );
+  content: "";
+}
+.member-top strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .member-top,
 .member-foot {
@@ -1014,7 +1060,7 @@ tbody tr:hover {
 .progress h2 {
   max-width: 300px;
   margin: 30px 0 12px;
-  font: 800 38px/0.95 "Barlow Condensed";
+  font: 800 38px/0.95 var(--font-display);
   text-transform: uppercase;
 }
 .progress p {
@@ -1089,7 +1135,7 @@ tbody tr:hover {
 }
 .profile-editor__hero h2 {
   margin: 5px 0 2px;
-  font: 800 34px/1 "Barlow Condensed";
+  font: 800 34px/1 var(--font-display);
   text-transform: uppercase;
 }
 .profile-editor__hero p {
@@ -1119,7 +1165,7 @@ tbody tr:hover {
 }
 .profile-form__heading h3 {
   margin-top: 4px;
-  font: 800 24px "Barlow Condensed";
+  font: 800 24px var(--font-display);
   text-transform: uppercase;
 }
 .profile-form__fields {
@@ -1205,7 +1251,7 @@ tbody tr:hover {
 }
 .modal header h2 {
   margin-top: 4px;
-  font: 800 31px "Barlow Condensed";
+  font: 800 31px var(--font-display);
   text-transform: uppercase;
 }
 .modal header button {
@@ -1295,7 +1341,8 @@ tbody tr:hover {
     display: none;
   }
   .page-header h1 {
-    font-size: 34px;
+    /* Montserrat é larga: "MENSALIDADES" ao lado do menu e do emblema cabe em 320px */
+    font-size: clamp(18px, 5vw + 2px, 30px);
   }
   .metrics {
     grid-template-columns: minmax(0, 1fr);
@@ -1513,10 +1560,10 @@ tbody tr:hover {
 /* ==========================================================================
    Direção de arte: vidro, luz e movimento
    Fica no fim do arquivo de propósito: sobrepõe o tema plano anterior sem
-   reescrever cada regra. Tudo usa só os tokens do @theme (preto/vermelho/branco).
+   reescrever cada regra. Tudo usa só os tokens do @theme (preto/ouro/branco).
    ========================================================================== */
 
-/* Fundo ambiente: o vidro precisa de algo atrás para desfocar. Brasa vermelha
+/* Fundo ambiente: o vidro precisa de algo atrás para desfocar. Luz dourada
    no alto à direita, névoa branca à esquerda e uma vinheta, fixos na tela. */
 @layer base {
   body {
@@ -1584,11 +1631,11 @@ tbody tr:hover {
   backdrop-filter: blur(10px) saturate(120%);
 }
 .metric.alert {
-  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
   background:
     linear-gradient(
       160deg,
-      color-mix(in srgb, var(--color-primary) 14%, transparent),
+      color-mix(in srgb, var(--color-danger) 14%, transparent),
       transparent 55%
     ),
     color-mix(in srgb, var(--color-surface) 62%, transparent);
@@ -1623,7 +1670,8 @@ tbody tr:hover {
 .metric > strong {
   margin-top: 22px;
   font-weight: 900;
-  font-size: clamp(38px, 9vw, 58px);
+  /* pela largura do card: Montserrat é larga (ver a regra base de .metric > strong) */
+  font-size: clamp(26px, 13cqi, 52px);
   letter-spacing: -0.02em;
 }
 .page {
@@ -1763,7 +1811,7 @@ tbody > tr {
   }
 }
 
-/* --- 4. Foco marcante: halo de luz vermelha ------------------------------- */
+/* --- 4. Foco marcante: halo de luz dourada -------------------------------- */
 .workspace-body :is(input, select, textarea):focus-visible,
 .card-head > :is(input, select):focus-visible,
 .modal-fields :is(input, select, textarea):focus-visible,

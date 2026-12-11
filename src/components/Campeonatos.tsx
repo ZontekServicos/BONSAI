@@ -89,7 +89,7 @@ function Chip({
   const cor = {
     neutro: "border-border-strong text-text-muted",
     ok: "border-success/60 text-success",
-    alerta: "border-primary/60 text-primary-soft",
+    alerta: "border-danger/60 text-danger",
   }[tom];
   return (
     <span
@@ -104,7 +104,7 @@ const tomStatus = (s: InscricaoStatus) =>
 
 const BOTAO =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition";
-const PRIMARIO = `${BOTAO} btn-cta text-text-main disabled:opacity-60`;
+const PRIMARIO = `${BOTAO} btn-cta text-on-primary disabled:opacity-60`;
 const SECUNDARIO = `${BOTAO} border border-border-strong text-text-main hover:bg-surface-raised disabled:opacity-60`;
 
 function Dialogo({

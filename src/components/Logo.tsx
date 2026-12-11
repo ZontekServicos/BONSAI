@@ -1,36 +1,82 @@
 import { useEffect, useState } from "react";
 
 /**
- * Logo BONSAI — Jiu Jitsu Fight.
+ * Marca Jiu Jitsu Escola.
  *
- * O emblema é raster (public/assets) e troca de arte conforme o espaço disponível;
- * o wordmark é texto HTML, então fica nítido em qualquer densidade de tela e é lido
- * por leitores de tela.
+ * O símbolo (hexágono de três faixas em volta de um triângulo vazado) é SVG
+ * vetorial: nítido em qualquer tamanho e sem baixar imagem. O emblema é o
+ * símbolo sobre o disco dourado com anel branco (avatar oficial da escola).
+ * O wordmark é texto HTML, lido por leitores de tela via `sr-only`.
  *
- *   ≥ 1024px  → logo-full.png   (emblema completo, com anel externo)
- *   ≥ 360px   → logo-mobile.png (sem anel externo, mais contraste)
- *   < 360px   → logo-icon.png   (só sol + bonsai) e o wordmark some
- *   collapsed → logo-icon.png   (header compacto ao rolar)
+ *   responsive → emblema + wordmark; abaixo de 360px só o emblema
+ *   collapsed  → só o emblema (header compacto ao rolar)
  */
-export const LOGO_SRC = {
-  full: "/assets/logo-full.png",
-  mobile: "/assets/logo-mobile.png",
-  icon: "/assets/logo-icon.png",
-} as const;
+export const NOME_ESCOLA = "Jiu Jitsu Escola";
+
+/** Símbolo puro, nas três cores da marca (viewBox 400 × 345). */
+export function Simbolo({
+  className = "",
+  monocromo = false,
+}: {
+  className?: string;
+  /** Uma cor só (currentColor), com as faces diferenciadas por opacidade: marca d'água. */
+  monocromo?: boolean;
+}) {
+  const face = (cor: string, opacidade: number) =>
+    monocromo ? { className: "fill-current", fillOpacity: opacidade } : { className: cor };
+  return (
+    <svg viewBox="0 0 400 345" aria-hidden="true" className={className}>
+      {/* topo */}
+      <polygon points="135,0 272,0 334,115 66,115" {...face("fill-escola-simbolo-escuro", 1)} />
+      {/* esquerda */}
+      <polygon
+        points="66,115 200,115 133,232 68,345 0,230"
+        {...face("fill-escola-simbolo-claro", 0.55)}
+      />
+      {/* direita */}
+      <polygon
+        points="200,115 334,115 400,230 332,345 267,232"
+        {...face("fill-escola-simbolo-medio", 0.75)}
+      />
+      {/* base */}
+      <polygon points="133,232 267,232 332,345 68,345" {...face("fill-escola-simbolo-escuro", 1)} />
+    </svg>
+  );
+}
+
+/** Símbolo no disco dourado com anel branco. */
+export function Emblema({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true" className={className}>
+      <circle cx="50" cy="50" r="50" className="fill-escola-gold" />
+      <circle
+        cx="50"
+        cy="50"
+        r="44.5"
+        fill="none"
+        strokeWidth="2.2"
+        className="stroke-escola-white"
+      />
+      <svg x="23" y="27.5" width="54" height="46.6" viewBox="0 0 400 345">
+        <Simbolo />
+      </svg>
+    </svg>
+  );
+}
 
 type Variant = "responsive" | "full" | "compact" | "icon";
 
 const EMBLEM_SIZE: Record<Variant, string> = {
-  responsive: "size-12 sm:size-14 lg:size-24",
+  responsive: "size-12 sm:size-14 lg:size-20",
   full: "size-28 sm:size-36",
   compact: "size-11",
   icon: "size-10",
 };
 
 const WORDMARK_SIZE: Record<Variant, string> = {
-  responsive: "text-[13px] sm:text-[15px] lg:text-[22px]",
-  full: "text-[20px] sm:text-[26px]",
-  compact: "text-[13px]",
+  responsive: "text-[13px] sm:text-[14px] lg:text-[17px]",
+  full: "text-[20px] sm:text-[24px]",
+  compact: "text-[12px]",
   icon: "",
 };
 
@@ -38,48 +84,26 @@ export function Logo({
   variant = "responsive",
   collapsed = false,
   stacked = false,
-  priority = false,
   className = "",
 }: {
   variant?: Variant;
-  /** Força o símbolo e esconde o wordmark (header compacto). */
+  /** Força o emblema e esconde o wordmark (header compacto). */
   collapsed?: boolean;
   /** Emblema acima do wordmark (splash / hero). */
   stacked?: boolean;
-  /** Logo acima da dobra: carrega com prioridade. */
+  /** Mantido por compatibilidade: o emblema é SVG em linha, não há o que priorizar. */
   priority?: boolean;
   className?: string;
 }) {
   const iconOnly = variant === "icon" || collapsed;
-  // Se o PNG não carregar, some com o emblema em vez de exibir um anel vazio.
-  const [broken, setBroken] = useState(false);
-  const src =
-    variant === "full" ? LOGO_SRC.full : variant === "compact" ? LOGO_SRC.mobile : LOGO_SRC.icon;
-
   return (
     <span
       className={`inline-flex items-center ${stacked ? "flex-col gap-4 text-center" : "gap-3"} ${className}`}
     >
-      <span className="sr-only">Bonsai Jiu Jitsu Fight</span>
-      <picture className={`shrink-0 ${broken ? "hidden" : "block"}`} aria-hidden="true">
-        {variant === "responsive" &&
-          !collapsed && [
-            <source key="lg" media="(min-width: 1024px)" srcSet={LOGO_SRC.full} />,
-            <source key="sm" media="(min-width: 360px)" srcSet={LOGO_SRC.mobile} />,
-          ]}
-        <img
-          key="img"
-          src={collapsed ? LOGO_SRC.icon : src}
-          alt=""
-          width={512}
-          height={512}
-          decoding="async"
-          fetchPriority={priority ? "high" : "auto"}
-          draggable={false}
-          onError={() => setBroken(true)}
-          className={`${collapsed ? "size-10" : EMBLEM_SIZE[variant]} aspect-square max-w-none rounded-full object-contain ring-1 ring-accent/25 drop-shadow-[0_6px_18px_color-mix(in_srgb,var(--color-primary)_30%,transparent)] transition-[width,height] duration-300`}
-        />
-      </picture>
+      <span className="sr-only">{NOME_ESCOLA}</span>
+      <Emblema
+        className={`${collapsed ? "size-10" : EMBLEM_SIZE[variant]} shrink-0 drop-shadow-[0_6px_18px_color-mix(in_srgb,var(--color-primary)_28%,transparent)] transition-[width,height] duration-300`}
+      />
       {variant !== "icon" && (
         <Wordmark
           hidden={iconOnly}
@@ -91,7 +115,11 @@ export function Logo({
   );
 }
 
-/** Tipografia "BONSAI / JIU JITSU / FIGHT". Escala por font-size (em). */
+/**
+ * Tipografia da camiseta: "Jiu / Jitsu / Escola" em bloco, com o filete
+ * vertical separando do símbolo. Empilhada (hero): "Jiu Jitsu" e "Escola"
+ * centralizados. Escala por font-size (em).
+ */
 export function Wordmark({
   hidden = false,
   stacked = false,
@@ -101,28 +129,35 @@ export function Wordmark({
   stacked?: boolean;
   className?: string;
 }) {
+  const texto = "font-display font-extrabold tracking-[-0.01em] text-text-main";
   return (
     <span
       aria-hidden="true"
-      className={`flex select-none flex-col overflow-hidden leading-none transition-all duration-300 ${
-        stacked ? "items-center" : "items-start"
-      } ${hidden ? "max-w-0 opacity-0" : "max-w-[14em] opacity-100"} ${className}`}
+      className={`flex select-none overflow-hidden leading-[0.92] transition-all duration-300 ${
+        stacked ? "flex-col items-center" : "items-stretch gap-[0.7em]"
+      } ${hidden ? "max-w-0 opacity-0" : "max-w-[16em] opacity-100"} ${className}`}
     >
-      <span className="font-display text-[2em] font-black italic tracking-[-0.02em] text-text-main uppercase [text-shadow:2px_2px_0_var(--color-primary-strong)]">
-        Bonsai
-      </span>
-      <span className="mt-[0.15em] flex items-center gap-[0.4em] text-[max(0.55em,8px)] font-bold tracking-[0.32em] text-primary-soft uppercase">
-        <i className="h-px w-[1.2em] bg-current" />
-        Jiu Jitsu
-        <i className="h-px w-[1.2em] bg-current" />
-      </span>
-      <span
-        className={`font-display text-[1.05em] font-extrabold italic tracking-wide text-text-main uppercase ${
-          stacked ? "" : "self-end"
-        } -rotate-3`}
-      >
-        Fight
-      </span>
+      {stacked ? (
+        <>
+          <span className={`${texto} text-[2em] uppercase`}>Jiu Jitsu</span>
+          <span className="mt-[0.3em] flex items-center gap-[0.6em] text-[1.05em] font-bold tracking-[0.42em] text-primary-soft uppercase">
+            <i className="h-px w-[1.6em] bg-current" />
+            Escola
+            <i className="h-px w-[1.6em] bg-current" />
+          </span>
+        </>
+      ) : (
+        <>
+          <i className="w-[0.12em] shrink-0 rounded-full bg-text-main/70" />
+          <span className="flex flex-col justify-center">
+            <span className={`${texto} text-[1.15em]`}>Jiu</span>
+            <span className={`${texto} text-[1.15em]`}>Jitsu</span>
+            <span className="font-display text-[1.15em] font-extrabold tracking-[-0.01em] text-primary-soft">
+              Escola
+            </span>
+          </span>
+        </>
+      )}
     </span>
   );
 }

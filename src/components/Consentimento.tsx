@@ -128,7 +128,7 @@ export function AvisoCookies() {
           <button
             type="button"
             onClick={aceitar}
-            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl btn-cta px-6 text-sm font-bold text-text-main transition focus-visible:outline-primary sm:flex-none"
+            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl btn-cta px-6 text-sm font-bold text-on-primary transition focus-visible:outline-primary sm:flex-none"
           >
             Aceitar
           </button>

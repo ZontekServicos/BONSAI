@@ -85,7 +85,7 @@ export function Badge({ status }: { status: StatusMensalidadePainel }) {
       <CheckCircle2 size={14} aria-hidden="true" /> Pago
     </span>
   ) : (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/60 bg-primary-strong/20 px-3 py-1 text-xs font-bold text-primary-soft">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-danger/60 bg-danger/15 px-3 py-1 text-xs font-bold text-danger-soft">
       <CircleAlert size={14} aria-hidden="true" /> Pendente
     </span>
   );
@@ -263,7 +263,7 @@ export function PainelMensalidades({
               onClick={() => trocarAba(t.id)}
               className={`inline-flex h-10 flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-bold transition min-[360px]:gap-1.5 min-[360px]:px-3 min-[360px]:text-sm sm:flex-none sm:gap-2 sm:px-5 ${
                 aba === t.id
-                  ? "bg-primary-strong text-text-main"
+                  ? "bg-primary-strong text-on-primary"
                   : "text-text-muted hover:text-text-main"
               }`}
             >
@@ -306,7 +306,7 @@ export function PainelMensalidades({
             type="button"
             onClick={() => void cobrarSelecionados()}
             disabled={!qtdMarcados || cobrando}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl btn-cta px-5 text-sm font-bold text-text-main transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl btn-cta px-5 text-sm font-bold text-on-primary transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {cobrando ? (
               <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
@@ -350,7 +350,7 @@ export function PainelMensalidades({
           {bloqueado && (
             <p
               role="alert"
-              className="mt-3 rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm text-text-main"
+              className="mt-3 rounded-xl border border-danger/60 bg-danger/15 px-4 py-3 text-sm text-text-main"
             >
               O navegador bloqueou a janela do WhatsApp. Libere os pop-ups deste site (ícone na
               barra de endereço) e toque de novo em “Abrir”. Nenhuma cobrança foi marcada como
@@ -384,7 +384,7 @@ export function PainelMensalidades({
                       · {brl(i.cobranca.valor)}
                     </p>
                   ) : (
-                    <p role="alert" className="text-xs text-primary-soft">
+                    <p role="alert" className="text-xs text-danger">
                       {i.erro}
                     </p>
                   )}
@@ -434,7 +434,7 @@ export function PainelMensalidades({
             <li
               key={i.user_id}
               className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-l-4 border-border px-4 py-3 transition-colors duration-500 ${
-                i.status === "pago" ? "border-l-success" : "border-l-primary"
+                i.status === "pago" ? "border-l-success" : "border-l-danger"
               } ${i.recemPago ? "bg-success/10" : "bg-surface-raised"}`}
             >
               {podeCobrar && pendente && (
@@ -479,7 +479,7 @@ export function PainelMensalidades({
                     <Flag
                       data-flag="pendente"
                       size={15}
-                      className="shrink-0 fill-primary-strong text-primary"
+                      className="shrink-0 fill-danger-strong text-danger"
                       aria-label="Mensalidade pendente"
                       role="img"
                     />
@@ -515,7 +515,7 @@ export function PainelMensalidades({
                     setSelecionado(i);
                   }}
                   aria-label={`Dar baixa na mensalidade de ${i.nome}`}
-                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl btn-cta px-4 text-sm font-bold text-text-main transition focus-visible:outline-primary sm:w-auto"
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl btn-cta px-4 text-sm font-bold text-on-primary transition focus-visible:outline-primary sm:w-auto"
                 >
                   <HandCoins size={16} aria-hidden="true" /> Dar baixa
                 </button>
@@ -690,7 +690,7 @@ function ConfirmarBaixa({
           />
           <span
             id="baixa-valor-ajuda"
-            className={`text-xs font-normal ${invalido ? "text-primary-soft" : "text-text-muted"}`}
+            className={`text-xs font-normal ${invalido ? "text-danger" : "text-text-muted"}`}
           >
             {invalido ||
               (diferente
@@ -717,7 +717,7 @@ function ConfirmarBaixa({
         {falha && (
           <p
             role="alert"
-            className="rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm"
+            className="rounded-xl border border-danger/60 bg-danger/15 px-4 py-3 text-sm"
           >
             {falha}
           </p>
@@ -726,7 +726,7 @@ function ConfirmarBaixa({
         <button
           type="submit"
           disabled={enviando || !!invalido}
-          className="inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-on-primary transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
         >
           {enviando ? (
             <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
@@ -857,7 +857,7 @@ function GerarCobranca({
         </label>
         <p
           id="gerar-ajuda"
-          className={`-mt-2 text-xs ${invalido ? "text-primary-soft" : "text-text-muted"}`}
+          className={`-mt-2 text-xs ${invalido ? "text-danger" : "text-text-muted"}`}
         >
           {invalido || `Será cobrado ${brl(normalizado)} com vencimento em ${day(vencimento)}.`}
         </p>
@@ -865,7 +865,7 @@ function GerarCobranca({
         {falha && (
           <p
             role="alert"
-            className="rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm"
+            className="rounded-xl border border-danger/60 bg-danger/15 px-4 py-3 text-sm"
           >
             {falha}
           </p>
@@ -874,7 +874,7 @@ function GerarCobranca({
         <button
           type="submit"
           disabled={enviando || !!invalido}
-          className="inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-on-primary transition focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
         >
           {enviando ? (
             <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />

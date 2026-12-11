@@ -161,7 +161,7 @@ export default function EditarPerfil({
                 type="button"
                 onClick={() => arquivo.current?.click()}
                 aria-label={fotoAtual ? "Trocar foto" : "Adicionar foto"}
-                className="absolute -right-1 -bottom-1 grid size-11 place-items-center rounded-full border-4 border-surface btn-cta text-text-main shadow-lg transition"
+                className="absolute -right-1 -bottom-1 grid size-11 place-items-center rounded-full border-4 border-surface btn-cta text-on-primary shadow-lg transition"
               >
                 {processando ? (
                   <LoaderCircle size={18} className="animate-spin" />
@@ -209,7 +209,7 @@ export default function EditarPerfil({
                 </span>
               </span>
               {erros.altura && (
-                <small role="alert" className="text-xs font-semibold text-primary-soft">
+                <small role="alert" className="text-xs font-semibold text-danger">
                   {erros.altura}
                 </small>
               )}
@@ -232,7 +232,7 @@ export default function EditarPerfil({
                 </span>
               </span>
               {erros.peso && (
-                <small role="alert" className="text-xs font-semibold text-primary-soft">
+                <small role="alert" className="text-xs font-semibold text-danger">
                   {erros.peso}
                 </small>
               )}
@@ -245,7 +245,7 @@ export default function EditarPerfil({
           {falha && (
             <p
               role="alert"
-              className="rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm"
+              className="rounded-xl border border-danger/60 bg-danger/15 px-4 py-3 text-sm"
             >
               {falha}
             </p>
@@ -253,7 +253,7 @@ export default function EditarPerfil({
 
           <button
             type="submit"
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl btn-cta font-bold text-text-main transition focus-visible:outline-primary"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl btn-cta font-bold text-on-primary transition focus-visible:outline-primary"
           >
             {salvando ? (
               <>

@@ -200,7 +200,7 @@ function Detalhes({ produto, onClose }: { produto: ProdutoLoja; onClose: () => v
           {falha && (
             <p
               role="alert"
-              className="rounded-xl border border-primary/60 bg-primary-strong/15 px-4 py-3 text-sm"
+              className="rounded-xl border border-danger/60 bg-danger/15 px-4 py-3 text-sm"
             >
               {falha}
             </p>
@@ -215,7 +215,7 @@ function Detalhes({ produto, onClose }: { produto: ProdutoLoja; onClose: () => v
             type="button"
             onClick={() => void solicitar()}
             disabled={enviando || esgotado}
-            className="mt-auto inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-text-main transition focus-visible:outline-primary disabled:cursor-not-allowed"
+            className="mt-auto inline-flex h-13 items-center justify-center gap-2 rounded-xl btn-cta px-6 text-base font-bold text-on-primary transition focus-visible:outline-primary disabled:cursor-not-allowed"
           >
             {enviando ? (
               <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />

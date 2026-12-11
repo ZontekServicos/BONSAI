@@ -36,7 +36,7 @@ function Telefone({ numero, whatsapp = true }: { numero: string; whatsapp?: bool
     <div className="flex flex-wrap items-center gap-2">
       <a
         href={`tel:+${numero}`}
-        className={`${BOTAO} btn-cta text-text-main`}
+        className={`${BOTAO} btn-cta text-on-primary`}
         aria-label={`Ligar para ${telefoneTexto(numero)}`}
       >
         <Phone size={16} aria-hidden="true" />
@@ -107,11 +107,11 @@ export function EmergencyView({ id }: { id: string }) {
   return (
     <section
       aria-labelledby="emergencia-titulo"
-      className="card workspace-card border-l-4 border-l-primary bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-primary)_7%,transparent),transparent_55%)]"
+      className="card workspace-card border-l-4 border-l-danger bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-danger)_7%,transparent),transparent_55%)]"
     >
       <div className="card-head">
         <h2 id="emergencia-titulo" className="flex items-center gap-2">
-          <Siren size={18} aria-hidden="true" className="text-primary-soft" />
+          <Siren size={18} aria-hidden="true" className="text-danger" />
           Emergência
         </h2>
         <span className="text-xs text-text-muted">Acesso rápido</span>
@@ -121,18 +121,18 @@ export function EmergencyView({ id }: { id: string }) {
         {f && (
           <>
             {f.ficha_pendente && !e && (
-              <p className="flex items-start gap-2 rounded-xl border border-primary/50 bg-primary-strong/10 p-3 text-sm text-text-main">
+              <p className="flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm text-text-main">
                 <TriangleAlert
                   size={18}
                   aria-hidden="true"
-                  className="mt-0.5 shrink-0 text-primary-soft"
+                  className="mt-0.5 shrink-0 text-danger"
                 />
                 Ficha antiga sem contato de emergência. Complete o cadastro deste aluno.
               </p>
             )}
             <div className="grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
               {/* 1. Tipo sanguíneo — o dado mais rápido de ler */}
-              <div className="grid place-items-center content-center gap-1 rounded-xl border border-primary/40 bg-primary-strong/10 p-4 text-center">
+              <div className="grid place-items-center content-center gap-1 rounded-xl border border-danger/40 bg-danger/10 p-4 text-center">
                 <span className={ROTULO}>Tipo sanguíneo</span>
                 {s?.tipo_sanguineo ? (
                   <strong className="font-display text-5xl leading-none font-extrabold text-text-main">

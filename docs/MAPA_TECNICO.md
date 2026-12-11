@@ -8,7 +8,7 @@
 | Campo              | Valor                                                                                                                 |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | Produto            | ERP para academia de artes marciais (Boxe, Jiu-Jitsu, Muay Thai)                                                      |
-| Marca              | BONSAI — Jiu Jitsu Fight (marca anterior "Fight Control" foi removida)                                                |
+| Marca              | Jiu Jitsu Escola                                                                                                      |
 | Usuários           | `admin` (gestão, inclui autoridade financeira), `professor` (alunos, graduações, presença — sem financeiro) e `aluno` |
 | Idioma             | pt-BR · moeda BRL · fuso de negócio `America/Sao_Paulo`                                                               |
 | Hospedagem         | Railway (Docker, um serviço web+API, um serviço cron, Postgres)                                                       |
@@ -197,26 +197,27 @@ Formato de erro único: `{ "error": { "code", "message", "details?" } }`. Códig
 
 - **Rota pública:** `/cadastro` é decidida em `App()` antes da sessão; sem token ou com convite inválido/expirado/usado mostra "Acesso restrito"/"Convite indisponível". Equipe gera o link em Alunos → Convidar aluno (copiar link ou abrir no WhatsApp).
 - **Admin:** Visão geral, Alunos, Presença, Mensalidades, Loja e estoque, Fluxo de caixa, Minha senha. **Professor:** Alunos (sem cadastro simples/edição/status), Presença, Minha senha. **Aluno:** Minha carteirinha, Minha senha. Mapa em `VIEWS` (`App.tsx`).
-- **Logo (`public/assets/`):** `logo-full.png` (1024px, desktop ≥1024), `logo-mobile.png` (512px, ≥360px), `logo-icon.png` (256px, <360px ou header recolhido); o wordmark é HTML. **Esses PNGs não podem ir para o Git LFS** (`public/.gitattributes`), porque o build do Railway não baixa LFS.
+- **Marca Jiu Jitsu Escola (`src/components/Logo.tsx`):** símbolo hexagonal (`Simbolo`) e emblema no disco dourado (`Emblema`) são SVG em linha, sem imagem para baixar; o wordmark "Jiu / Jitsu / Escola" é HTML. Paleta `escola-*` e papéis semânticos (`primary` = ouro, `on-primary` = texto sobre ouro, `danger` = erros e proibidas) no `@theme` de `src/index.css`. O favicon (`public/favicon.png`, 96px) é o mesmo emblema renderizado. Chaves internas (cookie `bonsai_refresh`, JWT `bonsai`, chaves do localStorage) mantêm o nome antigo de propósito: trocá-las desconectaria todos os usuários.
 - **Layout mobile:** `min-h-screen` com upgrade para `100svh`, `justify-center-safe`, variante `short:` (altura ≤720px) e título dimensionado em `cqi`.
 - **Demo:** botões Gestor/Professor/Aluno só com `vite dev` + `VITE_DEMO_LOGIN=true`; `pnpm demo:seed` cria `gestor@` (admin), `professor@` (professor), `aluno@` (adulto, ficha completa) e `menor@` (menor com responsável) em `bonsai.demo`.
 
 ## 9. Design system (Tailwind 4 `@theme`)
 
-| Token                      | Valor                 | Uso                                                                |
-| -------------------------- | --------------------- | ------------------------------------------------------------------ |
-| `primary`                  | `#FF0000`             | ícones, foco, bordas de destaque, texto sobre `background` (5,3:1) |
-| `secondary` / `background` | `#000000`             | fundo da página                                                    |
-| `accent`                   | `#FFFFFF`             | fundo do QR, realces                                               |
-| `surface`                  | `#1A1A1A`             | cards, sidebar, modais                                             |
-| `text-main` / `text-muted` | `#FFFFFF` / `#A0A0A0` | texto (17,4:1 / 6,6:1 sobre surface)                               |
-| `primary-strong`           | `#D10000`             | fundo de botões com texto branco (5,7:1)                           |
-| `primary-soft`             | `#FF3B3B`             | texto vermelho pequeno sobre surface (4,9:1)                       |
-| `surface-raised`           | `#262626`             | inputs, hover, cabeçalho de tabela                                 |
-| `border` / `border-strong` | `#333333` / `#6B6B6B` | divisórias / contorno de controles (3,3:1)                         |
-| `success`                  | `#3DDC84`             | status "Ativo" e confirmações                                      |
+| Token                      | Valor                 | Uso                                                  |
+| -------------------------- | --------------------- | ---------------------------------------------------- |
+| `primary`                  | `#D4AF37`             | ouro de ações, foco e destaques                      |
+| `primary-soft`             | `#E5C76B`             | ouro claro para hover e texto de destaque            |
+| `primary-deep`             | `#B8860B`             | ouro escuro para gradientes, sombras e bordas        |
+| `on-primary`               | `#0A0A0A`             | texto com contraste sobre fundos dourados            |
+| `secondary`                | `#000000`             | preto absoluto em superfícies de contraste           |
+| `background`               | `#0A0A0A`             | canvas principal                                     |
+| `surface`                  | `#1A1A1A`             | cards, sidebar e modais                              |
+| `border`                   | `#27272A`             | bordas e divisores                                   |
+| `text-main` / `text-muted` | `#FFFFFF` / `#A1A1AA` | títulos, corpo e textos secundários                  |
+| `danger`                   | `#FF4D4D`             | erros, alertas e ações destrutivas                   |
+| `gold-glow`                | ouro a 30%            | sombra sutil de elementos de destaque                |
 
-Fonte display: Barlow Condensed (títulos itálicos extra-bold); corpo: Archivo. **Regra:** nenhuma cor fixa fora do `@theme`; `pnpm lint:colors` reprova hex, rgb/hsl, paleta padrão do Tailwind e tokens legados (roda no CI).
+Fonte display: Montserrat (títulos em caixa alta); corpo: Inter. **Regra:** nenhuma cor fixa fora do `@theme`; `pnpm lint:colors` reprova hex, rgb/hsl, paleta padrão do Tailwind e tokens legados (roda no CI).
 
 ## 10. Configuração (variáveis de ambiente)
 

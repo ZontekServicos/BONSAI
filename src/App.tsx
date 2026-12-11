@@ -28,7 +28,7 @@ import { DEMO_ACCOUNTS, type DemoProfile } from "./lib/demo-accounts";
 // Só no `vite dev` e com VITE_DEMO_LOGIN=true. No build de produção vira `false`
 // e o bloco de demonstração (com as credenciais) é eliminado do bundle.
 const DEMO_LOGIN_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_LOGIN === "true";
-import { Logo, LOGO_SRC, Wordmark, useScrolled } from "./components/Logo";
+import { Emblema, Logo, NOME_ESCOLA, Wordmark, useScrolled } from "./components/Logo";
 import type { User, UserRole } from "./types/contract";
 import { api, login, logout, refresh, errorMessage, streamPresence } from "./lib/api";
 import { Card, Form, Notice } from "./components/ui";
@@ -105,20 +105,8 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[78vh] overflow-hidden lg:relative lg:z-0 lg:flex lg:h-auto lg:flex-col lg:items-center lg:justify-center lg:gap-[4vh] lg:p-10"
       >
         <div className="absolute -top-1/4 -right-1/3 size-[130vw] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--color-primary)_35%,transparent),transparent_62%)] lg:inset-auto lg:top-1/2 lg:left-1/2 lg:size-[70vmin] lg:-translate-1/2" />
-        {/* Mobile carrega a arte de 512px (~380 KB); só o desktop baixa a de 1024px. */}
-        <picture>
-          <source media="(min-width: 1024px)" srcSet={LOGO_SRC.full} />
-          <img
-            src={LOGO_SRC.mobile}
-            alt=""
-            width={1024}
-            height={1024}
-            fetchPriority="high"
-            draggable={false}
-            onError={(e) => (e.currentTarget.style.display = "none")}
-            className="absolute -top-[4vh] -right-[30vw] aspect-square w-[100vw] max-w-none object-contain opacity-40 sm:-right-[12vw] sm:w-[70vw] lg:static lg:w-[min(38vw,32rem,56vh)] lg:opacity-100 lg:drop-shadow-[0_20px_60px_color-mix(in_srgb,var(--color-primary)_30%,transparent)]"
-          />
-        </picture>
+        {/* Emblema vetorial: esmaecido atrás do formulário no mobile, herói no desktop. */}
+        <Emblema className="absolute -top-[4vh] -right-[30vw] aspect-square w-[100vw] max-w-none opacity-25 sm:-right-[12vw] sm:w-[70vw] lg:static lg:w-[min(32vw,26rem,48vh)] lg:opacity-100 lg:drop-shadow-[0_20px_60px_color-mix(in_srgb,var(--color-primary)_30%,transparent)]" />
         <div className="absolute inset-0 bg-linear-to-b from-background/10 via-background/70 to-background lg:hidden" />
         <div className="relative hidden flex-col items-center gap-5 lg:flex">
           <Wordmark stacked className="text-[clamp(20px,3.6vh,34px)]" />
@@ -220,13 +208,13 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
               {alert && (
                 <div
                   role="alert"
-                  className="flex animate-alert-in items-start gap-3 rounded-2xl border border-primary/70 bg-primary-strong/20 px-4 py-3.5 shadow-[inset_3px_0_0_var(--color-primary),0_10px_30px_-12px_color-mix(in_srgb,var(--color-primary)_40%,transparent)] backdrop-blur-sm short:py-3"
+                  className="flex animate-alert-in items-start gap-3 rounded-2xl border border-danger/70 bg-danger-strong/20 px-4 py-3.5 shadow-[inset_3px_0_0_var(--color-danger),0_10px_30px_-12px_color-mix(in_srgb,var(--color-primary)_40%,transparent)] backdrop-blur-sm short:py-3"
                 >
                   <CircleAlert
                     size={20}
                     strokeWidth={2.25}
                     aria-hidden="true"
-                    className="mt-px shrink-0 text-primary-soft"
+                    className="mt-px shrink-0 text-danger"
                   />
                   <div className="min-w-0 text-sm leading-snug">
                     <p className="font-semibold text-text-main">
@@ -240,7 +228,7 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
               <button
                 type="submit"
                 disabled={busy}
-                className="group mt-1 inline-flex h-14 w-full short:h-12 items-center justify-center gap-2 rounded-xl btn-cta text-lg font-extrabold tracking-wide text-text-main focus-visible:outline-primary"
+                className="group mt-1 inline-flex h-14 w-full short:h-12 items-center justify-center gap-2 rounded-xl btn-cta text-lg font-extrabold tracking-wide text-on-primary focus-visible:outline-primary"
               >
                 {busy ? (
                   <>
@@ -312,7 +300,7 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
         </div>
 
         <small className="block shrink-0 pt-2 text-center text-[11px] tracking-[0.2em] text-text-muted uppercase">
-          Bonsai Jiu Jitsu Fight · {new Date().getFullYear()}
+          {NOME_ESCOLA} · {new Date().getFullYear()}
         </small>
       </section>
     </main>
@@ -476,7 +464,7 @@ function Painel() {
   // Tela fora do papel (ex.: "dashboard" após login de professor) cai na inicial.
   const current = allowed.includes(view) ? view : allowed[0];
   const nav = items.filter((i) => allowed.includes(i.id));
-  // Home do aluno: sem título de página; o logo do Bonsai e a carteirinha logo abaixo.
+  // Home do aluno: sem título de página; o logo da escola e a carteirinha logo abaixo.
   const homeAluno = user.role === "aluno" && current === "dashboard";
   const title =
     user.role === "aluno" && current === "databook"

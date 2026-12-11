@@ -103,7 +103,7 @@ export function convitesRoutes(app: FastifyInstance, ctx: Context) {
       });
       const url = `${origin}/cadastro?token=${token}`;
       const mensagem =
-        `Olá! Você foi convidado(a) para se cadastrar na BONSAI Jiu-Jitsu Fight. ` +
+        `Olá! Você foi convidado(a) para se cadastrar na Jiu Jitsu Escola. ` +
         `Preencha sua ficha por este link (válido até ${dataBR(row.data_expiracao)}): ${url}`;
       return reply.code(201).send({
         ...row,
