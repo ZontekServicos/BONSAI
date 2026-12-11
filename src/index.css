@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&display=swap");
 @import "tailwindcss";
 
 /* =====================================================================
@@ -140,6 +139,19 @@
     inset 0 1px 0 color-mix(in srgb, var(--color-accent) 7%, transparent),
     0 24px 48px -28px color-mix(in srgb, var(--color-secondary) 95%, transparent);
   backdrop-filter: blur(18px) saturate(140%);
+  /* Toque (celular/tablet): o desfoque recalculado sob cada card a cada quadro
+     pesa na GPU e trava a rolagem. Sobre o fundo escuro, um card sólido fica
+     visualmente igual. */
+  @media (hover: none) {
+    backdrop-filter: none;
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-accent) 5%, transparent),
+        transparent 38%
+      ),
+      color-mix(in srgb, var(--color-surface) 94%, var(--color-background));
+  }
 }
 
 /* Halo dourado de foco (inputs, buscas, botões) */
@@ -1566,7 +1578,18 @@ tbody tr:hover {
 /* Fundo ambiente: o vidro precisa de algo atrás para desfocar. Luz dourada
    no alto à direita, névoa branca à esquerda e uma vinheta, fixos na tela. */
 @layer base {
+  /* Os gradientes ficam numa camada fixa própria: o navegador pinta uma vez e
+     só a desloca na rolagem. Com background-attachment: fixed no body, o
+     Android repintava a tela inteira a cada pixel rolado (travava no celular). */
   body {
+    background: var(--color-background);
+  }
+  body::before {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    content: "";
     background:
       radial-gradient(
         60rem 42rem at 100% -8%,
@@ -1584,7 +1607,6 @@ tbody tr:hover {
         transparent 62%
       ),
       var(--color-background);
-    background-attachment: fixed;
   }
 }
 
@@ -1629,6 +1651,20 @@ tbody tr:hover {
 }
 .modal-bg {
   backdrop-filter: blur(10px) saturate(120%);
+}
+/* Toque: nenhum desfoque de fundo (gaveta, botões, modais, faixas fixas). Os
+   fundos já são quase opacos; o desfoque só custava GPU durante a rolagem. */
+@media (hover: none) {
+  .sidebar,
+  .date,
+  .menu,
+  .metric i,
+  .modal-bg,
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-xl {
+    backdrop-filter: none;
+  }
 }
 .metric.alert {
   border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);

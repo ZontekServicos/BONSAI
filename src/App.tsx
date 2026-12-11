@@ -32,16 +32,50 @@ import { Emblema, Logo, NOME_ESCOLA, Wordmark, useScrolled } from "./components/
 import type { User, UserRole } from "./types/contract";
 import { api, login, logout, refresh, errorMessage, streamPresence } from "./lib/api";
 import { Card, Form, Notice } from "./components/ui";
-import { Dashboard, Students, Presence } from "./components/Academy";
-import { Finance, Store, Cash } from "./components/Operations";
-import { PainelMensalidades } from "./components/PainelMensalidades";
-import { Member } from "./components/Member";
-import { Loja } from "./components/Loja";
-import { Turmas } from "./components/Turmas";
-import { Campeonatos } from "./components/Campeonatos";
-import { DatabookAluno } from "./components/Databook";
-import { DatabookEquipe } from "./components/DatabookEquipe";
 import { AvisoCookies, LinksLegais, rotaLegal } from "./components/Consentimento";
+
+// Telas do sistema: cada módulo vira um arquivo à parte, baixado só quando o
+// perfil precisa dele. O login abre sem trazer financeiro, estoque, turmas…
+// (no celular, menos JavaScript para baixar e interpretar na abertura).
+const telas = {
+  academy: () => import("./components/Academy"),
+  operations: () => import("./components/Operations"),
+  mensalidades: () => import("./components/PainelMensalidades"),
+  member: () => import("./components/Member"),
+  loja: () => import("./components/Loja"),
+  turmas: () => import("./components/Turmas"),
+  campeonatos: () => import("./components/Campeonatos"),
+  databook: () => import("./components/Databook"),
+  databookEquipe: () => import("./components/DatabookEquipe"),
+};
+const Dashboard = lazy(() => telas.academy().then((m) => ({ default: m.Dashboard })));
+const Students = lazy(() => telas.academy().then((m) => ({ default: m.Students })));
+const Presence = lazy(() => telas.academy().then((m) => ({ default: m.Presence })));
+const Finance = lazy(() => telas.operations().then((m) => ({ default: m.Finance })));
+const Store = lazy(() => telas.operations().then((m) => ({ default: m.Store })));
+const Cash = lazy(() => telas.operations().then((m) => ({ default: m.Cash })));
+const PainelMensalidades = lazy(() =>
+  telas.mensalidades().then((m) => ({ default: m.PainelMensalidades })),
+);
+const Member = lazy(() => telas.member().then((m) => ({ default: m.Member })));
+const Loja = lazy(() => telas.loja().then((m) => ({ default: m.Loja })));
+const Turmas = lazy(() => telas.turmas().then((m) => ({ default: m.Turmas })));
+const Campeonatos = lazy(() => telas.campeonatos().then((m) => ({ default: m.Campeonatos })));
+const DatabookAluno = lazy(() => telas.databook().then((m) => ({ default: m.DatabookAluno })));
+const DatabookEquipe = lazy(() =>
+  telas.databookEquipe().then((m) => ({ default: m.DatabookEquipe })),
+);
+/** Módulos de cada perfil, pré-carregados com o navegador ocioso após o login. */
+const TELAS_DO_PERFIL: Record<UserRole, (keyof typeof telas)[]> = {
+  aluno: ["member", "databook", "loja", "campeonatos"],
+  professor: ["academy", "databookEquipe", "mensalidades", "turmas", "campeonatos"],
+  admin: ["academy", "operations", "databookEquipe", "turmas", "campeonatos", "loja"],
+};
+function preCarregar(quais: (keyof typeof telas)[]) {
+  const vai = () => quais.forEach((t) => void telas[t]().catch(() => {}));
+  if ("requestIdleCallback" in window) window.requestIdleCallback(vai, { timeout: 3000 });
+  else setTimeout(vai, 1200);
+}
 
 // Termos, Privacidade e Segurança: páginas públicas, carregadas só quando abertas.
 const DocumentoLegal = lazy(() => import("./components/Legal"));
@@ -68,6 +102,9 @@ function Login({ onLogin, notice = "" }: { onLogin: (u: User) => void; notice?: 
   const scrolled = useScrolled();
   const formRef = useRef<HTMLFormElement>(null);
   const alert = error || notice;
+  // Enquanto a pessoa digita, baixa as telas de entrada (painel e carteirinha):
+  // assim o painel abre logo depois do login, sem esperar o download.
+  useEffect(() => preCarregar(["academy", "member"]), []);
   async function signIn(email: string, password: string) {
     if (busy) return;
     setBusy(true);
@@ -415,6 +452,10 @@ function Painel() {
       window.removeEventListener("bonsai:unauthorized", expired);
     };
   }, []);
+  // Com a sessão definida, baixa em segundo plano as telas deste perfil.
+  useEffect(() => {
+    if (user) preCarregar(TELAS_DO_PERFIL[user.role]);
+  }, [user?.role]);
   useEffect(() => {
     if (!user || user.role === "aluno") return;
     const controller = new AbortController();
@@ -554,47 +595,55 @@ function Painel() {
           </div>
         </header>
         <Notice error={error} />
-        {current === "password" ? (
-          <Card title="Alterar senha">
-            <p>Após a alteração, entre novamente em todos os dispositivos.</p>
-            <Form
-              fields={[
-                { name: "senha_atual", label: "Senha atual", type: "password" },
-                { name: "nova_senha", label: "Nova senha", type: "password" },
-              ]}
-              onSubmit={async (b) => {
-                await api("/auth/senha", { method: "PATCH", body: b });
-                setUser(null);
-                setView("dashboard");
-              }}
-            />
-          </Card>
-        ) : current === "loja" ? (
-          <Loja />
-        ) : current === "campeonatos" ? (
-          <Campeonatos role={user.role} />
-        ) : current === "databook" ? (
-          user.role === "aluno" ? (
-            <DatabookAluno alunoId={user.id} papel="aluno" podeEditarVideos={false} />
+        <Suspense
+          fallback={
+            <p role="status" className="py-12 text-center text-sm font-light text-text-muted">
+              Carregando…
+            </p>
+          }
+        >
+          {current === "password" ? (
+            <Card title="Alterar senha">
+              <p>Após a alteração, entre novamente em todos os dispositivos.</p>
+              <Form
+                fields={[
+                  { name: "senha_atual", label: "Senha atual", type: "password" },
+                  { name: "nova_senha", label: "Nova senha", type: "password" },
+                ]}
+                onSubmit={async (b) => {
+                  await api("/auth/senha", { method: "PATCH", body: b });
+                  setUser(null);
+                  setView("dashboard");
+                }}
+              />
+            </Card>
+          ) : current === "loja" ? (
+            <Loja />
+          ) : current === "campeonatos" ? (
+            <Campeonatos role={user.role} />
+          ) : current === "databook" ? (
+            user.role === "aluno" ? (
+              <DatabookAluno alunoId={user.id} papel="aluno" podeEditarVideos={false} />
+            ) : (
+              <DatabookEquipe gestor={user.role === "admin"} />
+            )
+          ) : user.role === "aluno" ? (
+            <Member onDatabook={() => setView("databook")} />
           ) : (
-            <DatabookEquipe gestor={user.role === "admin"} />
-          )
-        ) : user.role === "aluno" ? (
-          <Member onDatabook={() => setView("databook")} />
-        ) : (
-          <>
-            {current === "dashboard" && <Dashboard tick={tick} />}
-            {current === "students" && <Students canManage={user.role === "admin"} />}
-            {current === "presence" && (
-              <Presence tick={tick} podeEditarTurma={user.role === "admin"} />
-            )}
-            {current === "turmas" && <Turmas />}
-            {current === "finance" &&
-              (user.role === "admin" ? <Finance /> : <PainelMensalidades tick={tick} />)}
-            {current === "store" && <Store />}
-            {current === "cash" && <Cash />}
-          </>
-        )}
+            <>
+              {current === "dashboard" && <Dashboard tick={tick} />}
+              {current === "students" && <Students canManage={user.role === "admin"} />}
+              {current === "presence" && (
+                <Presence tick={tick} podeEditarTurma={user.role === "admin"} />
+              )}
+              {current === "turmas" && <Turmas />}
+              {current === "finance" &&
+                (user.role === "admin" ? <Finance /> : <PainelMensalidades tick={tick} />)}
+              {current === "store" && <Store />}
+              {current === "cash" && <Cash />}
+            </>
+          )}
+        </Suspense>
       </main>
     </div>
   );

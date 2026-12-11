@@ -500,7 +500,8 @@ function EtapaFaixa({
       {/* Marcador na cor da faixa sobre a linha da trilha */}
       <span aria-hidden="true" className="absolute top-5 left-0 grid size-8 place-items-center">
         {atual && (
-          <span className="absolute inset-0 rounded-full bg-primary/45 motion-safe:animate-ping" />
+          // Pulsa 3 vezes ao abrir e para: animação infinita recalculava estilo a cada quadro.
+          <span className="absolute inset-0 rounded-full bg-primary/45 motion-safe:animate-ping motion-safe:[animation-iteration-count:3]" />
         )}
         <span
           className={`relative grid size-8 place-items-center rounded-full border border-border-strong ring-4 ring-background ${
